@@ -40,7 +40,19 @@
                 <?php } ?>
 
                 <div class="entry-content mb-5" style="line-height: 1.8; font-size: 1.1rem;">
-                    <?= $post->content ?>
+                    <?php
+                    $postEditorMode = $post->meta['editor_mode'] ?? null;
+                    $postBlocks = $blocks ?? [];
+                    $useBuilder = ($postEditorMode === 'builder') || ($postEditorMode === null && !empty($postBlocks));
+                    ?>
+                    <?php if ($useBuilder && !empty($postBlocks) && is_array($postBlocks)) { ?>
+                        <?php
+                        $blockRenderer = new \App\Libraries\LayoutBlockRenderer();
+                        echo $blockRenderer->renderBlocks($postBlocks);
+                        ?>
+                    <?php } else { ?>
+                        <?php echo $post->content; ?>
+                    <?php } ?>
                 </div>
 
                 <?php if (!empty($post_tags)) { ?>

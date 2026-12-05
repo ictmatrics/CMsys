@@ -1,47 +1,109 @@
+<?php
+$editorMode = ($editor_mode ?? 'summernote') === 'builder' ? 'builder' : 'summernote';
+$initialBlocksJson = json_encode($blocks ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+
+if (function_exists('add_action')) {
+    add_action('admin_head', static function (): void {
+        echo '<link href="' . pathto('css/layout-builder.css') . '?v=' . time() . '" rel="stylesheet">';
+    });
+    add_action('admin_footer', static function (): void {
+        echo '<script src="' . pathto('js/layout-builder.js') . '?v=' . time() . '"></script>';
+    });
+}
+?>
 {{ $this->view('admin/layout/header', ['title' => $title]) }}
 
 <form id="postForm" class="wow animate__animated animate__fadeInUp">
     <input type="hidden" name="id" value="{{ $post ? $post->id : '' }}">
+    <input type="hidden" name="editor_mode" id="editor_mode" value="{{ $editorMode }}">
+    <input type="hidden" name="page_blocks" id="page_blocks_json" value="">
+
     <div class="row">
         <!-- Main Form Column -->
         <div class="col-md-9 mb-4">
+            <!-- Post Title, Slug & Mode Switcher Card -->
             <div class="card card-custom mb-4">
                 <div class="card-body card-custom-body">
                     <div class="mb-3">
-                        <label for="title" class="form-label font-weight-bold">Post Title</label>
-                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter title here" value="{{ $post ? htmlspecialchars($post->title, ENT_QUOTES, 'UTF-8') : '' }}" required>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="slug" class="form-label">URL Slug <span class="text-muted small">(Leave blank to generate automatically)</span></label>
-                        <input type="text" name="slug" id="slug" class="form-control" placeholder="e.g. my-first-post" value="{{ $post ? htmlspecialchars($post->slug, ENT_QUOTES, 'UTF-8') : '' }}">
+                        <label for="title" class="form-label fw-semibold">Post Title <span class="text-danger">*</span></label>
+                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter a compelling article headline..." value="{{ $post ? htmlspecialchars($post->title, ENT_QUOTES, 'UTF-8') : '' }}" required>
                     </div>
 
-                    <div class="mb-4">
-                        <label for="content" class="form-label">Post Content</label>
-                        <textarea name="content" id="content" class="editor">{{ $post ? $post->content : '' }}</textarea>
-                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div class="mlb-slug-group">
+                            <span class="mlb-slug-prefix">/</span>
+                            <input type="text" name="slug" id="slug" class="form-control mlb-slug-input" placeholder="auto-generated-url-slug" value="{{ $post ? htmlspecialchars($post->slug, ENT_QUOTES, 'UTF-8') : '' }}">
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="excerpt" class="form-label">Excerpt / Summary</label>
-                        <textarea name="excerpt" id="excerpt" class="form-control" rows="2" placeholder="Write a short summary...">{{ $post ? htmlspecialchars($post->excerpt ?? '', ENT_QUOTES, 'UTF-8') : '' }}</textarea>
+                        <div class="mlb-mode-switcher" role="group" aria-label="Editor Mode">
+                            <button type="button" class="mlb-mode-btn {{ $editorMode === 'summernote' ? 'active' : '' }}" data-mode="summernote">
+                                <i class="fa-regular fa-file-lines"></i> Summernote
+                            </button>
+                            <button type="button" class="mlb-mode-btn {{ $editorMode === 'builder' ? 'active' : '' }}" data-mode="builder">
+                                <i class="fa-solid fa-table-cells-large"></i> Layout Builder
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- SEO & Meta Card -->
+            <!-- Content Editor Card (Summernote OR Modular Layout Builder) -->
+            <div class="card card-custom mb-4">
+                <div class="card-body card-custom-body">
+                    <!-- Mode 1: Existing Summernote Editor -->
+                    <div id="mlbSummernotePane" style="{{ $editorMode === 'summernote' ? '' : 'display:none;' }}">
+                        <label for="content" class="form-label fw-semibold">Post Content</label>
+                        <textarea name="content" id="content" class="editor">{{ $post ? $post->content : '' }}</textarea>
+                    </div>
+
+                    <!-- Mode 2: Modular Layout Builder (25 Elements + WOW Animate) -->
+                    <div id="mlbBuilderPane" style="{{ $editorMode === 'builder' ? '' : 'display:none;' }}">
+                        <div class="mlb-palette-wrapper">
+                            <div class="mlb-palette-header">
+                                <span class="mlb-palette-title">
+                                    <i class="fa-solid fa-table-cells-large text-primary"></i>
+                                    Modular Layout Builder (25 Elements + WOW Animate)
+                                </span>
+                                <span class="mlb-palette-subtitle">
+                                    Drag blocks to reorder &bull; Per-block WOW scroll animations
+                                </span>
+                            </div>
+                            <div id="mlbPaletteContainer"></div>
+                        </div>
+
+                        <div class="mlb-canvas-area" id="mlbCanvasArea">
+                            <div class="mlb-empty-state" id="mlbEmptyState">
+                                <div class="mlb-empty-state-icon">
+                                    <i class="fa-solid fa-table-columns"></i>
+                                </div>
+                                <h6>Your Modular Layout Canvas is Empty</h6>
+                                <p>Click any element from the palette above to start building your post layout.</p>
+                            </div>
+                            <div id="mlbCanvasList"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Excerpt & SEO Metadata Card -->
             <div class="card card-custom">
                 <div class="card-header card-custom-header">
-                    <h6 class="mb-0"><i class="fa-solid fa-search me-2"></i> Search Engine Optimization (SEO)</h6>
+                    <h6 class="mb-0"><i class="fa-solid fa-magnifying-glass me-2 text-primary"></i> Excerpt &amp; SEO Metadata</h6>
                 </div>
                 <div class="card-body card-custom-body">
                     <div class="mb-3">
-                        <label for="seo_title" class="form-label">SEO Title</label>
-                        <input type="text" name="seo_title" id="seo_title" class="form-control" placeholder="Defaults to post title" value="{{ isset($meta['seo_title']) ? htmlspecialchars($meta['seo_title'], ENT_QUOTES, 'UTF-8') : '' }}">
+                        <label for="excerpt" class="form-label fw-semibold">Post Excerpt</label>
+                        <textarea name="excerpt" id="excerpt" class="form-control" rows="2" placeholder="Short summary displayed on the blog grid (optional)...">{{ $post ? htmlspecialchars($post->excerpt ?? '', ENT_QUOTES, 'UTF-8') : '' }}</textarea>
                     </div>
-                    <div class="mb-3">
-                        <label for="seo_description" class="form-label">Meta Description</label>
-                        <textarea name="seo_description" id="seo_description" class="form-control" rows="3" placeholder="Description for Google search results...">{{ isset($meta['seo_description']) ? htmlspecialchars($meta['seo_description'], ENT_QUOTES, 'UTF-8') : '' }}</textarea>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="seo_title" class="form-label fw-semibold">SEO Meta Title</label>
+                            <input type="text" name="seo_title" id="seo_title" class="form-control" placeholder="Defaults to post title" value="{{ isset($meta['seo_title']) ? htmlspecialchars($meta['seo_title'], ENT_QUOTES, 'UTF-8') : '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="seo_description" class="form-label fw-semibold">SEO Meta Description</label>
+                            <input type="text" name="seo_description" id="seo_description" class="form-control" placeholder="Search engine snippet (max 160-320 chars)" value="{{ isset($meta['seo_description']) ? htmlspecialchars($meta['seo_description'], ENT_QUOTES, 'UTF-8') : '' }}">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -66,7 +128,7 @@
                     </div>
 
                     <div class="mb-4" id="scheduled_date_wrapper" style="{{ $post && $post->status === 'scheduled' ? '' : 'display:none;' }}">
-                        <label for="publish_date" class="form-label">Publish Date & Time</label>
+                        <label for="publish_date" class="form-label">Publish Date &amp; Time</label>
                         <input type="datetime-local" name="publish_date" id="publish_date" class="form-control" value="{{ $post && $post->publish_date ? date('Y-m-d\TH:i', strtotime($post->publish_date)) : '' }}">
                     </div>
 
@@ -110,7 +172,7 @@
                     <h6 class="mb-0"><i class="fa-solid fa-image me-2"></i> Featured Image</h6>
                 </div>
                 <div class="card-body card-custom-body">
-                    <input type="text" name="featured_image" id="featured_image" class="form-control mb-2" placeholder="Image URL path" value="{{isset($meta['featured_image']) ? htmlspecialchars($meta['featured_image'], ENT_QUOTES, 'UTF-8') : '' }}">
+                    <input type="text" name="featured_image" id="featured_image" class="form-control mb-2" placeholder="Image URL path" value="{{ isset($meta['featured_image']) ? htmlspecialchars($meta['featured_image'], ENT_QUOTES, 'UTF-8') : '' }}">
                     <div class="text-center">
                         <?php if (isset($meta['featured_image']) && !empty($meta['featured_image'])) { ?>
                             <img id="featured_image_preview" src="{{ pathto($meta['featured_image']) }}" class="img-fluid rounded mb-2" style="max-height: 150px;">
@@ -128,66 +190,94 @@
 </form>
 
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        // Toggle Schedule date input
-        $('#status').on('change', function() {
-            if ($(this).val() === 'scheduled') {
-                $('#scheduled_date_wrapper').slideDown(250);
-            } else {
-                $('#scheduled_date_wrapper').slideUp(250);
-            }
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. Initialize Modular Layout Builder
+    let builderInstance = null;
+    if (window.ModularLayoutBuilder) {
+        builderInstance = window.ModularLayoutBuilder.init({
+            initialMode: "{{ $editorMode }}",
+            initialBlocks: <?php echo $initialBlocksJson; ?>
         });
+    }
 
-        // Initialize Tagify for post keywords
-        const tagsInputEl = document.getElementById('tags_input');
-        if (tagsInputEl && typeof Tagify !== 'undefined') {
-            new Tagify(tagsInputEl, {
-                originalInputValueFormat: valuesArr => valuesArr.map(item => item.value).join(',')
-            });
+    // 2. Auto-generate URL slug from Title if user has not manually edited slug
+    let slugManuallyEdited = $('#slug').val().trim() !== '';
+    $('#slug').on('input', function () {
+        slugManuallyEdited = $(this).val().trim() !== '';
+    });
+    $('#title').on('input', function () {
+        if (!slugManuallyEdited) {
+            const generated = $(this).val()
+                .toLowerCase()
+                .replace(/[^a-z0-9\s-]/g, '')
+                .trim()
+                .replace(/[\s_]+/g, '-')
+                .replace(/-+/g, '-');
+            $('#slug').val(generated);
+        }
+    });
+
+    // 3. Toggle Schedule date input
+    $('#status').on('change', function() {
+        if ($(this).val() === 'scheduled') {
+            $('#scheduled_date_wrapper').slideDown(250);
+        } else {
+            $('#scheduled_date_wrapper').slideUp(250);
+        }
+    });
+
+    // 4. Initialize Tagify for post keywords
+    const tagsInputEl = document.getElementById('tags_input');
+    if (tagsInputEl && typeof Tagify !== 'undefined') {
+        new Tagify(tagsInputEl, {
+            originalInputValueFormat: valuesArr => valuesArr.map(item => item.value).join(',')
+        });
+    }
+
+    // 5. Live preview on Featured Image input change
+    $('#featured_image').on('input', function() {
+        const val = $(this).val();
+        if (val) {
+            const fullPath = val.startsWith('http') ? val : "{{ pathto('') }}" + val;
+            $('#featured_image_preview').attr('src', fullPath).show();
+        } else {
+            $('#featured_image_preview').hide();
+        }
+    });
+
+    // 6. AJAX Save — sync Summernote HTML & Modular Layout Builder blocks FIRST
+    $('#postForm').on('submit', function(e) {
+        e.preventDefault();
+
+        if ($.fn.summernote) {
+            $('#content').val($('#content').summernote('code'));
+        }
+        if (builderInstance) {
+            builderInstance.serialize();
         }
 
-        // Live preview on input change
-        $('#featured_image').on('input', function() {
-            const val = $(this).val();
-            if (val) {
-                const fullPath = val.startsWith('http') ? val : "{{ pathto('') }}" + val;
-                $('#featured_image_preview').attr('src', fullPath).show();
-            } else {
-                $('#featured_image_preview').hide();
-            }
-        });
-
-        // ── 2. AJAX Save — sync Summernote content FIRST ─────────────────────────────
-        $('#postForm').on('submit', function(e) {
-            e.preventDefault();
-
-            // Flush Summernote HTML into the underlying textarea before serialize()
-            if ($.fn.summernote) {
-                $('#content').val($('#content').summernote('code'));
-            }
-
-            $.ajax({
-                type: 'POST',
-                url: "{{ pathto('admin/post/save') }}",
-                data: $(this).serialize(),
-                dataType: 'json',
-                success: function(res) {
-                    if (res.status === 'success') {
-                        flash('Post saved successfully!', 'success');
-                        setTimeout(() => {
-                            window.location.href = "{{ pathto('admin/posts') }}";
-                        }, 1200);
-                    } else {
-                        flash(res.message || 'Save failed', 'warning');
-                    }
-                },
-                error: function() {
-                    flash('Network / Server error', 'danger');
+        $.ajax({
+            type: 'POST',
+            url: "{{ pathto('admin/post/save') }}",
+            data: $(this).serialize(),
+            dataType: 'json',
+            success: function(res) {
+                if (res.status === 'success') {
+                    flash('Post saved successfully!', 'success');
+                    setTimeout(() => {
+                        window.location.href = "{{ pathto('admin/posts') }}";
+                    }, 1200);
+                } else {
+                    flash(res.message || 'Save failed', 'warning');
                 }
-            });
-            return false;
+            },
+            error: function() {
+                flash('Network / Server error', 'danger');
+            }
         });
+        return false;
     });
+});
 </script>
 
 {{ $this->view('admin/layout/footer') }}

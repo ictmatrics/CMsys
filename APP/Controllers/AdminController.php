@@ -234,6 +234,8 @@ class AdminController extends Controller
         $meta = [];
         $postCategories = [];
         $postTags = [];
+        $blocks = [];
+        $editorMode = 'summernote';
 
         if ($id !== null) {
             $post = $this->postModel->getPostById((int)$id);
@@ -244,6 +246,15 @@ class AdminController extends Controller
             $meta = $post->meta;
             $postCategories = array_map(fn($c) => (int)$c['id'], $this->taxonomyModel->getPostTaxonomies((int)$id, 'category'));
             $postTags = array_map(fn($t) => $t['name'], $this->taxonomyModel->getPostTaxonomies((int)$id, 'tag'));
+
+            $decodedBlocks = json_decode((string)($meta['page_blocks'] ?? '[]'), true);
+            $blocks = is_array($decodedBlocks) ? $decodedBlocks : [];
+
+            if (isset($meta['editor_mode']) && in_array($meta['editor_mode'], ['summernote', 'builder'], true)) {
+                $editorMode = (string)$meta['editor_mode'];
+            } elseif (!empty($blocks)) {
+                $editorMode = 'builder';
+            }
         }
 
         $categories = $this->taxonomyModel->getAllTaxonomies('category');
@@ -254,7 +265,9 @@ class AdminController extends Controller
             'meta' => $meta,
             'post_categories' => $postCategories,
             'post_tags' => implode(',', $postTags),
-            'categories' => $categories
+            'categories' => $categories,
+            'blocks' => $blocks,
+            'editor_mode' => $editorMode,
         ];
 
         echo $this->view('admin/post_form', $data);
@@ -263,6 +276,13 @@ class AdminController extends Controller
     public function savePost()
     {
         $id = isset($_POST['id']) && !empty($_POST['id']) ? (int)$_POST['id'] : 0;
+
+        $editorMode = ($_POST['editor_mode'] ?? 'summernote') === 'builder' ? 'builder' : 'summernote';
+        $rawBlocks = (string)($_POST['page_blocks'] ?? '[]');
+        $decodedBlocks = json_decode($rawBlocks, true);
+        $blocksJson = is_array($decodedBlocks)
+            ? (json_encode($decodedBlocks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]')
+            : '[]';
 
         $postData = [
             'title' => validate_data($_POST['title'] ?? ''),
@@ -282,7 +302,9 @@ class AdminController extends Controller
         $metaData = [
             'seo_title' => validate_data($_POST['seo_title'] ?? ''),
             'seo_description' => validate_data($_POST['seo_description'] ?? ''),
-            'featured_image' => validate_data($_POST['featured_image'] ?? '')
+            'featured_image' => validate_data($_POST['featured_image'] ?? ''),
+            'editor_mode' => $editorMode,
+            'page_blocks' => $blocksJson,
         ];
 
         $postId = $this->postModel->savePost($postData, $metaData);

@@ -146,6 +146,8 @@ class FrontendController extends Controller
         $categories = $this->taxonomyModel->getPostTaxonomies((int)$post->id, 'category');
         $tags = $this->taxonomyModel->getPostTaxonomies((int)$post->id, 'tag');
         $comments = $this->commentModel->getCommentsByPost((int)$post->id, 'approved');
+        $blocksJson = $this->postModel->getSingleMeta((int)$post->id, 'page_blocks', '[]');
+        $blocks = json_decode($blocksJson, true);
 
         if (function_exists('apply_filters')) {
             $post->content = apply_filters('the_content', $post->content);
@@ -153,6 +155,7 @@ class FrontendController extends Controller
 
         $data = array_merge($this->getLayoutData(), [
             'post' => $post,
+            'blocks' => is_array($blocks) ? $blocks : [],
             'post_categories' => $categories,
             'post_tags' => $tags,
             'comments' => $comments,
@@ -220,6 +223,8 @@ class FrontendController extends Controller
             $categories = $this->taxonomyModel->getPostTaxonomies((int)$post->id, 'category');
             $tags = $this->taxonomyModel->getPostTaxonomies((int)$post->id, 'tag');
             $comments = $this->commentModel->getCommentsByPost((int)$post->id, 'approved');
+            $blocksJson = $this->postModel->getSingleMeta((int)$post->id, 'page_blocks', '[]');
+            $blocks = json_decode($blocksJson, true);
 
             if (function_exists('apply_filters')) {
                 $post->content = apply_filters('the_content', $post->content);
@@ -227,6 +232,7 @@ class FrontendController extends Controller
 
             $data = array_merge($this->getLayoutData(), [
                 'post' => $post,
+                'blocks' => is_array($blocks) ? $blocks : [],
                 'post_categories' => $categories,
                 'post_tags' => $tags,
                 'comments' => $comments,
