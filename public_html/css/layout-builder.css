@@ -289,6 +289,22 @@
     padding: 1rem;
 }
 
+.mlb-spacing-panel {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 0.7rem 0.85rem;
+}
+
+.mlb-spacing-group-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #475569;
+    margin-bottom: 0.35rem;
+}
+
 .mlb-block-body .form-label {
     font-size: 0.78rem;
     font-weight: 600;
@@ -321,6 +337,10 @@
 /* ==========================================================================
    Frontend Rendered Modular Block Styles (.mlb-*)
    ========================================================================== */
+.mlb-container-narrow {
+    max-width: 860px;
+}
+
 .mlb-hero {
     background-size: cover;
     background-position: center;

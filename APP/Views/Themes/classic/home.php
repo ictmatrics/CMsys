@@ -1,4 +1,3 @@
-<?php error_log('HOME_SCOPE: title=' . (isset($title) ? $title : 'NOTSET') . ' data_keys=' . (isset($data) ? implode(',', array_keys($data)) : 'NODATA')); ?><?php echo isset($data) ? '' : '<!-- DATA IS EMPTY -->'; ?>
 {{ $this->view('Themes/classic/header', $data) }}
 
 <!-- Hero Banner -->

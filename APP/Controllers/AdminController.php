@@ -14,6 +14,7 @@ use App\Models\MediaModel;
 use App\Models\MenuModel;
 use App\Models\ExtensionModel;
 use App\Filters\ICTM_Auth;
+use App\Libraries\SecuritySanitizer;
 
 class AdminController extends Controller
 {
@@ -35,6 +36,21 @@ class AdminController extends Controller
 
         ICTM_Auth::guard();
 
+        $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+        if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && !csrf_validate()) {
+            $isAjax = (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+                || str_contains(strtolower($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+            if ($isAjax) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['status' => 'error', 'message' => 'Security token expired. Please refresh and try again.']);
+            } else {
+                flash('error_msg', 'Security token expired. Please try again.', 'alert alert-danger');
+                redirect('admin/dashboard');
+            }
+            exit();
+        }
+
         // Initialize Models
         $this->optionModel = new OptionModel();
         $this->userModel = new UserModel();
@@ -55,18 +71,24 @@ class AdminController extends Controller
 
     public function view(string $view, array $data = []): string
     {
-        $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
+        $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
 
         if (strpos($view, 'admin/') === 0) {
             $backendTheme = $this->optionModel->getOption('backend_theme', 'admin');
             if ($backendTheme !== 'admin') {
-                $customVendorThemeView = $vendorsDir . 'themes/' . $backendTheme . '/' . substr($view, 6) . '.php';
-                $customCoreThemeView = APPPATH . 'Views/Themes/' . $backendTheme . '/' . substr($view, 6) . '.php';
-
-                if (file_exists($customVendorThemeView)) {
-                    return $this->renderDirectViewFile($customVendorThemeView, $data);
-                } elseif (file_exists($customCoreThemeView)) {
-                    $view = 'Themes/' . $backendTheme . '/' . substr($view, 6);
+                $subView = substr($view, 6);
+                $candidates = [
+                    $vendorsDir . 'Themes/' . $backendTheme . '/' . $subView . '.php',
+                    $vendorsDir . 'themes/' . $backendTheme . '/' . $subView . '.php',
+                ];
+                foreach ($candidates as $customVendorThemeView) {
+                    if (file_exists($customVendorThemeView)) {
+                        return $this->renderDirectViewFile($customVendorThemeView, $data);
+                    }
+                }
+                $customCoreThemeView = APPPATH . 'Views/Themes/' . $backendTheme . '/' . $subView . '.php';
+                if (file_exists($customCoreThemeView)) {
+                    $view = 'Themes/' . $backendTheme . '/' . $subView;
                 }
             }
         }
@@ -75,21 +97,28 @@ class AdminController extends Controller
             $parts = explode('/', substr($view, 7), 2);
             $themeName = $parts[0] ?? '';
             $subView = $parts[1] ?? '';
-            $vendorThemeFile = $vendorsDir . 'themes/' . $themeName . '/' . $subView . '.php';
-            if (file_exists($vendorThemeFile)) {
-                return $this->renderDirectViewFile($vendorThemeFile, $data);
+            $candidates = [
+                $vendorsDir . 'Themes/' . $themeName . '/' . $subView . '.php',
+                $vendorsDir . 'themes/' . $themeName . '/' . $subView . '.php',
+            ];
+            foreach ($candidates as $vendorThemeFile) {
+                if (file_exists($vendorThemeFile)) {
+                    return $this->renderDirectViewFile($vendorThemeFile, $data);
+                }
             }
         }
 
-        if (str_starts_with($view, 'Modules/') || str_contains($view, 'Modules/') || str_starts_with($view, 'Vendors/modules/') || str_starts_with($view, 'vendors/modules/')) {
-            $cleanModPath = preg_replace('#^(Vendors/modules/|vendors/modules/|Modules/)#', '', $view);
-            $vendorModFile = $vendorsDir . 'modules/' . $cleanModPath . '.php';
-            $legacyModFile = APPPATH . 'Modules/' . $cleanModPath . '.php';
-
-            if (file_exists($vendorModFile)) {
-                return $this->renderDirectViewFile($vendorModFile, $data);
-            } elseif (file_exists($legacyModFile)) {
-                return $this->renderDirectViewFile($legacyModFile, $data);
+        if (str_starts_with($view, 'Modules/') || str_contains($view, 'Modules/') || str_starts_with($view, 'Vendors/modules/') || str_starts_with($view, 'vendors/modules/') || str_starts_with($view, 'Vendors/Modules/')) {
+            $cleanModPath = preg_replace('#^(Vendors/Modules/|Vendors/modules/|vendors/modules/|Modules/)#', '', $view);
+            $candidates = [
+                $vendorsDir . 'Modules/' . $cleanModPath . '.php',
+                $vendorsDir . 'modules/' . $cleanModPath . '.php',
+                APPPATH . 'Modules/' . $cleanModPath . '.php',
+            ];
+            foreach ($candidates as $modFile) {
+                if (file_exists($modFile)) {
+                    return $this->renderDirectViewFile($modFile, $data);
+                }
             }
         }
 
@@ -98,12 +127,7 @@ class AdminController extends Controller
 
     private function renderDirectViewFile(string $viewFile, array $data = []): string
     {
-        $content = file_get_contents($viewFile);
-        $content = preg_replace('/\{\{([^}]+)\}\}/', '<?php echo $1; ?>', $content);
-        ob_start();
-        extract($data);
-        eval('?>' . $content);
-        return ob_get_clean() ?: '';
+        return \App\Libraries\VendorViewRenderer::render($this, $viewFile, $data);
     }
 
     public function index()
@@ -158,7 +182,6 @@ class AdminController extends Controller
             'page_on_front' => $this->optionModel->getOption('page_on_front', '0'),
             'page_for_posts' => $this->optionModel->getOption('page_for_posts', '0'),
             'meta_keywords' => $this->optionModel->getOption('meta_keywords'),
-            'analytics_code' => $this->optionModel->getOption('analytics_code'),
             'pages' => $this->postModel->getPublishedPages()
         ];
 
@@ -169,43 +192,64 @@ class AdminController extends Controller
     {
         $this->checkAdminOnly();
 
-        $this->optionModel->updateOption('site_title', validate_data($_POST['site_title'] ?? ''));
-        $this->optionModel->updateOption('site_description', validate_data($_POST['site_description'] ?? ''));
-        $this->optionModel->updateOption('site_email', validate_data($_POST['site_email'] ?? ''));
-        $this->optionModel->updateOption('maintenance_mode', validate_data($_POST['maintenance_mode'] ?? '0'));
-        $this->optionModel->updateOption('posts_per_page', validate_data($_POST['posts_per_page'] ?? '10'));
+        $this->optionModel->updateOption('site_title', input('site_title'));
+        $this->optionModel->updateOption('site_description', input('site_description'));
+        $this->optionModel->updateOption('site_email', input_email('site_email'));
+        $this->optionModel->updateOption('maintenance_mode', input('maintenance_mode', '0'));
+        $this->optionModel->updateOption('posts_per_page', input('posts_per_page', '10'));
 
         // New options saved here
-        $this->optionModel->updateOption('site_tagline', validate_data($_POST['site_tagline'] ?? ''));
-        $this->optionModel->updateOption('site_timezone', validate_data($_POST['site_timezone'] ?? 'Asia/Kathmandu'));
-        $this->optionModel->updateOption('date_format', validate_data($_POST['date_format'] ?? 'Y-m-d'));
-        $this->optionModel->updateOption('time_format', validate_data($_POST['time_format'] ?? 'h:i A'));
-        $this->optionModel->updateOption('show_on_front', validate_data($_POST['show_on_front'] ?? 'posts'));
-        $this->optionModel->updateOption('page_on_front', validate_data($_POST['page_on_front'] ?? '0'));
-        $this->optionModel->updateOption('page_for_posts', validate_data($_POST['page_for_posts'] ?? '0'));
-        $this->optionModel->updateOption('meta_keywords', validate_data($_POST['meta_keywords'] ?? ''));
-        $this->optionModel->updateOption('analytics_code', $_POST['analytics_code'] ?? '');
+        $this->optionModel->updateOption('site_tagline', input('site_tagline'));
+        $this->optionModel->updateOption('site_timezone', input('site_timezone', 'Asia/Kathmandu'));
+        $this->optionModel->updateOption('date_format', input('date_format', 'Y-m-d'));
+        $this->optionModel->updateOption('time_format', input('time_format', 'h:i A'));
+        $this->optionModel->updateOption('show_on_front', input('show_on_front', 'posts'));
+        $this->optionModel->updateOption('page_on_front', input('page_on_front', '0'));
+        $this->optionModel->updateOption('page_for_posts', input('page_for_posts', '0'));
+        $this->optionModel->updateOption('meta_keywords', input('meta_keywords'));
+        $this->optionModel->updateOption('analytics_code', '');
 
-        // Logo Uploads
+        // Logo Uploads (strict MIME/extension/payload validation)
         $uploadDir = ROOTPATH . 'public_html/Writables/images/';
         if (!is_dir($uploadDir)) {
             @mkdir($uploadDir, 0755, true);
         }
 
         foreach (['site_logo', 'site_favicon', 'site_loader'] as $key) {
-            if (isset($_FILES[$key]) && $_FILES[$key]['error'] === UPLOAD_ERR_OK) {
-                $ext = pathinfo($_FILES[$key]['name'], PATHINFO_EXTENSION);
-                $filename = $key . '_' . time() . '.' . $ext;
+            if (isset($_FILES[$key]) && $_FILES[$key]['error'] !== UPLOAD_ERR_NO_FILE) {
+                $validation = SecuritySanitizer::validateUploadedMedia(
+                    $_FILES[$key],
+                    ['jpg', 'jpeg', 'png', 'gif', 'webp', 'ico'],
+                    5 * 1024 * 1024
+                );
+                if (!$validation['ok']) {
+                    if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+                        header('Content-Type: application/json');
+                        echo json_encode(['status' => 'error', 'message' => $validation['error'] ?? 'Invalid image upload.']);
+                        exit();
+                    }
+                    flash('error_msg', $validation['error'] ?? 'Invalid image upload.', 'alert alert-danger');
+                    redirect('admin/settings');
+                    exit();
+                }
+
+                $filename = $key . '_' . bin2hex(random_bytes(8)) . '.' . $validation['ext'];
                 $targetFile = $uploadDir . $filename;
 
                 if (move_uploaded_file($_FILES[$key]['tmp_name'], $targetFile)) {
                     $webPath = 'Writables/images/' . $filename;
                     $this->optionModel->updateOption($key, $webPath);
-                    $this->mediaModel->logMedia($_FILES[$key]['name'], $webPath, $_FILES[$key]['type'], '', $_SESSION['ICTM_Auth']['user_id']);
+                    $this->mediaModel->logMedia(
+                        (string)$_FILES[$key]['name'],
+                        $webPath,
+                        (string)$validation['mime'],
+                        '',
+                        $_SESSION['ICTM_Auth']['user_id']
+                    );
                 }
             } else {
                 if (isset($_POST[$key])) {
-                    $this->optionModel->updateOption($key, validate_data($_POST[$key]));
+                    $this->optionModel->updateOption($key, input($key));
                 }
             }
         }
@@ -257,6 +301,14 @@ class AdminController extends Controller
             }
         }
 
+        if (file_exists(APPPATH . 'Helpers/shortcode_helper.php')) {
+            require_once APPPATH . 'Helpers/shortcode_helper.php';
+        }
+        $requestedMode = input('mode', '', 'get');
+        if (in_array($requestedMode, ['summernote', 'builder'], true)) {
+            $editorMode = $requestedMode;
+        }
+
         $categories = $this->taxonomyModel->getAllTaxonomies('category');
 
         $data = [
@@ -268,6 +320,7 @@ class AdminController extends Controller
             'categories' => $categories,
             'blocks' => $blocks,
             'editor_mode' => $editorMode,
+            'shortcodes' => function_exists('get_registered_shortcodes') ? get_registered_shortcodes() : [],
         ];
 
         echo $this->view('admin/post_form', $data);
@@ -275,23 +328,44 @@ class AdminController extends Controller
 
     public function savePost()
     {
+        header('Content-Type: application/json; charset=UTF-8');
+        if (!csrf_validate()) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'message' => 'Security token expired. Please refresh and try again.']);
+            exit();
+        }
+
         $id = isset($_POST['id']) && !empty($_POST['id']) ? (int)$_POST['id'] : 0;
 
         $editorMode = ($_POST['editor_mode'] ?? 'summernote') === 'builder' ? 'builder' : 'summernote';
         $rawBlocks = (string)($_POST['page_blocks'] ?? '[]');
         $decodedBlocks = json_decode($rawBlocks, true);
-        $blocksJson = is_array($decodedBlocks)
-            ? (json_encode($decodedBlocks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]')
-            : '[]';
+        $sanitizedBlocks = is_array($decodedBlocks) ? SecuritySanitizer::sanitizeBlocks($decodedBlocks) : [];
+        $blocksJson = json_encode($sanitizedBlocks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+
+        $status = input('status', 'draft');
+        if (!in_array($status, ['draft', 'published', 'scheduled', 'expired'], true)) {
+            $status = 'draft';
+        }
+        $publishDate = $this->normalizePublishDate(input('publish_date', ''));
+        if ($status === 'scheduled') {
+            if ($publishDate === null) {
+                echo json_encode(['status' => 'error', 'message' => 'Please select a publish date and time for a scheduled post.']);
+                exit();
+            }
+            if (strtotime($publishDate) <= time()) {
+                $status = 'published';
+            }
+        }
 
         $postData = [
-            'title' => validate_data($_POST['title'] ?? ''),
-            'slug' => validate_data($_POST['slug'] ?? ''),
-            'content' => $_POST['content'] ?? '',
-            'excerpt' => validate_data($_POST['excerpt'] ?? ''),
+            'title' => input('title'),
+            'slug' => input('slug'),
+            'content' => SecuritySanitizer::sanitizeHtml((string)($_POST['content'] ?? '')),
+            'excerpt' => input('excerpt'),
             'type' => 'post',
-            'status' => validate_data($_POST['status'] ?? 'draft'),
-            'publish_date' => !empty($_POST['publish_date']) ? $_POST['publish_date'] : null,
+            'status' => $status,
+            'publish_date' => $publishDate,
             'author_id' => $_SESSION['ICTM_Auth']['user_id']
         ];
 
@@ -300,9 +374,9 @@ class AdminController extends Controller
         }
 
         $metaData = [
-            'seo_title' => validate_data($_POST['seo_title'] ?? ''),
-            'seo_description' => validate_data($_POST['seo_description'] ?? ''),
-            'featured_image' => validate_data($_POST['featured_image'] ?? ''),
+            'seo_title' => input('seo_title'),
+            'seo_description' => input('seo_description'),
+            'featured_image' => input('featured_image'),
             'editor_mode' => $editorMode,
             'page_blocks' => $blocksJson,
         ];
@@ -338,7 +412,7 @@ class AdminController extends Controller
             $this->taxonomyModel->setPostTaxonomies((int)$postId, $tagIds, 'tag');
 
             flash('success_msg', 'Post saved successfully!', 'alert alert-success');
-            echo json_encode(['status' => 'success', 'message' => 'Post saved successfully']);
+            echo json_encode(['status' => 'success', 'id' => (int)$postId, 'message' => 'Post saved successfully']);
         } else {
             echo json_encode(['status' => 'error', 'message' => 'Failed to save post']);
         }
@@ -387,12 +461,23 @@ class AdminController extends Controller
             }
         }
 
+        if (file_exists(APPPATH . 'Helpers/shortcode_helper.php')) {
+            require_once APPPATH . 'Helpers/shortcode_helper.php';
+        }
+        $requestedMode = input('mode', '', 'get');
+        if (in_array($requestedMode, ['summernote', 'builder'], true)) {
+            $editorMode = $requestedMode;
+        }
+        $activeTheme = (string)$this->optionModel->getOption('frontend_theme', 'classic');
+
         $data = [
             'title' => $page ? 'Edit Page' : 'Add New Page',
             'page' => $page,
             'meta' => $meta,
             'blocks' => $blocks,
             'editor_mode' => $editorMode,
+            'templates' => function_exists('get_page_templates') ? get_page_templates($activeTheme) : ['' => 'Default Theme Page'],
+            'shortcodes' => function_exists('get_registered_shortcodes') ? get_registered_shortcodes() : [],
         ];
 
         echo $this->view('admin/page_form', $data);
@@ -400,23 +485,48 @@ class AdminController extends Controller
 
     public function savePage()
     {
+        header('Content-Type: application/json; charset=UTF-8');
+        if (!csrf_validate()) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'message' => 'Security token expired. Please refresh and try again.']);
+            exit();
+        }
+
         $id = isset($_POST['id']) && !empty($_POST['id']) ? (int)$_POST['id'] : 0;
 
         $editorMode = ($_POST['editor_mode'] ?? 'summernote') === 'builder' ? 'builder' : 'summernote';
         $rawBlocks = (string)($_POST['page_blocks'] ?? '[]');
         $decodedBlocks = json_decode($rawBlocks, true);
-        $blocksJson = is_array($decodedBlocks)
-            ? (json_encode($decodedBlocks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]')
-            : '[]';
+        $sanitizedBlocks = is_array($decodedBlocks) ? SecuritySanitizer::sanitizeBlocks($decodedBlocks) : [];
+        $blocksJson = json_encode($sanitizedBlocks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+
+        $templateSlug = preg_replace('/[^a-z0-9_-]/i', '', (string)($_POST['template'] ?? '')) ?? '';
+
+        $status = input('status', 'draft');
+        if (!in_array($status, ['draft', 'published', 'scheduled'], true)) {
+            $status = 'draft';
+        }
+        $publishDate = $this->normalizePublishDate(input('publish_date', ''));
+        if ($status === 'scheduled') {
+            if ($publishDate === null) {
+                echo json_encode(['status' => 'error', 'message' => 'Please select a publish date and time for a scheduled page.']);
+                exit();
+            }
+            if (strtotime($publishDate) <= time()) {
+                $status = 'published';
+            }
+        }
 
         $pageData = [
-            'title' => validate_data($_POST['title'] ?? ''),
-            'slug' => validate_data($_POST['slug'] ?? ''),
-            'content' => $_POST['content'] ?? '',
-            'excerpt' => validate_data($_POST['excerpt'] ?? ''),
+            'title' => input('title'),
+            'slug' => input('slug'),
+            'content' => SecuritySanitizer::sanitizeHtml((string)($_POST['content'] ?? '')),
+            'excerpt' => input('excerpt'),
             'type' => 'page',
-            'status' => validate_data($_POST['status'] ?? 'draft'),
-            'author_id' => $_SESSION['ICTM_Auth']['user_id']
+            'status' => $status,
+            'publish_date' => $publishDate,
+            'template' => $templateSlug,
+            'author_id' => $_SESSION['ICTM_Auth']['user_id'] ?? 1,
         ];
 
         if ($id > 0) {
@@ -424,10 +534,10 @@ class AdminController extends Controller
         }
 
         $metaData = [
-            'seo_title' => validate_data($_POST['seo_title'] ?? ''),
-            'seo_description' => validate_data($_POST['seo_description'] ?? ''),
-            'featured_image' => validate_data($_POST['featured_image'] ?? ''),
-            'page_layout' => validate_data($_POST['page_layout'] ?? 'full_width'),
+            'seo_title' => input('seo_title'),
+            'seo_description' => input('seo_description'),
+            'featured_image' => input('featured_image'),
+            'page_layout' => input('page_layout', 'full_width'),
             'editor_mode' => $editorMode,
             'page_blocks' => $blocksJson,
         ];
@@ -436,7 +546,7 @@ class AdminController extends Controller
 
         if ($pageId) {
             flash('success_msg', 'Page saved successfully!', 'alert alert-success');
-            echo json_encode(['status' => 'success', 'message' => 'Page saved successfully']);
+            echo json_encode(['status' => 'success', 'id' => (int)$pageId, 'message' => 'Page saved successfully']);
         } else {
             echo json_encode(['status' => 'error', 'message' => 'Failed to save page']);
         }
@@ -464,8 +574,8 @@ class AdminController extends Controller
     public function saveCategory()
     {
         $id = isset($_POST['id']) && !empty($_POST['id']) ? (int)$_POST['id'] : 0;
-        $name = validate_data($_POST['name'] ?? '');
-        $slug = validate_data($_POST['slug'] ?? '');
+        $name = input('name');
+        $slug = input('slug');
 
         $data = [
             'name' => $name,
@@ -506,8 +616,8 @@ class AdminController extends Controller
     public function saveTag()
     {
         $id = isset($_POST['id']) && !empty($_POST['id']) ? (int)$_POST['id'] : 0;
-        $name = validate_data($_POST['name'] ?? '');
-        $slug = validate_data($_POST['slug'] ?? '');
+        $name = input('name');
+        $slug = input('slug');
 
         $data = [
             'name' => $name,
@@ -565,6 +675,16 @@ class AdminController extends Controller
     public function uploadMedia()
     {
         if (isset($_FILES['file']) && $_FILES['file']['error'] === UPLOAD_ERR_OK) {
+            $validation = SecuritySanitizer::validateUploadedMedia(
+                $_FILES['file'],
+                ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'mp4'],
+                10 * 1024 * 1024
+            );
+            if (!$validation['ok']) {
+                echo json_encode(['status' => 'error', 'message' => $validation['error'] ?? 'Unsupported or unsafe file.']);
+                exit();
+            }
+
             // YYYY/MM/DD directory structure under public_html/Writables/images/
             $subPath = 'Writables/images/' . date('Y/m/d') . '/';
             $uploadDir = ROOTPATH . 'public_html/' . $subPath;
@@ -573,17 +693,12 @@ class AdminController extends Controller
                 @mkdir($uploadDir, 0755, true);
             }
 
-            $originalName = $_FILES['file']['name'];
-            $ext = pathinfo($originalName, PATHINFO_EXTENSION);
-
-            $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'mp4'];
-            if (!in_array(strtolower($ext), $allowedExtensions)) {
-                echo json_encode(['status' => 'error', 'message' => 'Unsupported file type. Allowed extensions: ' . implode(', ', $allowedExtensions)]);
-                exit();
-            }
+            $originalName = (string)$_FILES['file']['name'];
+            $ext = (string)$validation['ext'];
+            $mimeType = (string)$validation['mime'];
 
             $cleanName = preg_replace('/[^a-zA-Z0-9]/', '_', pathinfo($originalName, PATHINFO_FILENAME));
-            $filename = $cleanName . '_' . time() . '.' . $ext;
+            $filename = $cleanName . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
             $targetFile = $uploadDir . $filename;
 
             if (move_uploaded_file($_FILES['file']['tmp_name'], $targetFile)) {
@@ -591,7 +706,7 @@ class AdminController extends Controller
 
                 // Get dimensions if it's an image
                 $dimensions = '';
-                if (str_starts_with($_FILES['file']['type'], 'image/')) {
+                if (str_starts_with($mimeType, 'image/')) {
                     $sizes = @getimagesize($targetFile);
                     if ($sizes) {
                         $dimensions = $sizes[0] . 'x' . $sizes[1];
@@ -601,7 +716,7 @@ class AdminController extends Controller
                 $mediaId = $this->mediaModel->logMedia(
                     $originalName,
                     $webPath,
-                    $_FILES['file']['type'],
+                    $mimeType,
                     $dimensions,
                     $_SESSION['ICTM_Auth']['user_id']
                 );
@@ -667,8 +782,8 @@ class AdminController extends Controller
     public function saveMenu()
     {
         $id = isset($_POST['id']) && !empty($_POST['id']) ? (int)$_POST['id'] : 0;
-        $name = validate_data($_POST['name'] ?? '');
-        $location = isset($_POST['location']) ? validate_data($_POST['location']) : null;
+        $name = input('name');
+        $location = isset($_POST['location']) ? input('location') : null;
 
         $data = [
             'name' => $name,
@@ -774,8 +889,8 @@ class AdminController extends Controller
         $themes = $this->extensionModel->find_all('themes');
 
         // Scan core templates in /app/views/themes and vendor extensions in /app/vendors/themes
-        $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
-        $themesVendorDir = $vendorsDir . 'themes/';
+        $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
+        $themesVendorDir = is_dir($vendorsDir . 'Themes') ? $vendorsDir . 'Themes/' : $vendorsDir . 'themes/';
         $themesCoreDir = APPPATH . 'Views/Themes/';
         $localThemes = [];
         $discoveredThemes = [];
@@ -861,6 +976,11 @@ class AdminController extends Controller
     public function activateTheme(string $name, string $scope)
     {
         $this->checkAdminOnly();
+        if (!csrf_validate($_GET['token'] ?? null)) {
+            flash('error_msg', 'Security token expired. Please try again.', 'alert alert-danger');
+            redirect('admin/themes');
+            exit();
+        }
         $name = validate_data($name);
         $scope = validate_data($scope);
 
@@ -877,7 +997,12 @@ class AdminController extends Controller
     public function deleteTheme()
     {
         $this->checkAdminOnly();
-        $name = validate_data($_POST['name'] ?? '');
+        if (!csrf_validate()) {
+            flash('error_msg', 'Security token expired. Please try again.', 'alert alert-danger');
+            redirect('admin/themes');
+            exit();
+        }
+        $name = input('name');
 
         // Core system templates are strictly restricted to /app/views/themes and protected from deletion
         if ($name === 'classic' || $name === 'admin' || file_exists(APPPATH . 'Views/Themes/' . $name . '/manifest.json')) {
@@ -901,8 +1026,8 @@ class AdminController extends Controller
     {
         $this->checkAdminOnly();
 
-        $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
-        $modulesVendorDir = $vendorsDir . 'modules/';
+        $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
+        $modulesVendorDir = is_dir($vendorsDir . 'Modules') ? $vendorsDir . 'Modules/' : $vendorsDir . 'modules/';
         $modulesLegacyDir = APPPATH . 'Modules/';
         $localModules = [];
         $scannedModules = [];
@@ -980,6 +1105,11 @@ class AdminController extends Controller
     public function toggleModule(string $name)
     {
         $this->checkAdminOnly();
+        if (!csrf_validate($_GET['token'] ?? null)) {
+            flash('error_msg', 'Security token expired. Please try again.', 'alert alert-danger');
+            redirect('admin/modules');
+            exit();
+        }
         $name = validate_data($name);
 
         if ($this->extensionModel->toggleModule($name)) {
@@ -995,7 +1125,12 @@ class AdminController extends Controller
     public function deleteModule()
     {
         $this->checkAdminOnly();
-        $name = validate_data($_POST['name'] ?? '');
+        if (!csrf_validate()) {
+            flash('error_msg', 'Security token expired. Please try again.', 'alert alert-danger');
+            redirect('admin/modules');
+            exit();
+        }
+        $name = input('name');
 
         if (!empty($name) && $this->extensionModel->deleteExtension($name, 'module')) {
             flash('success_msg', 'Module deleted successfully!', 'alert alert-success');
@@ -1094,9 +1229,9 @@ class AdminController extends Controller
     {
         $this->checkAdminOnly();
 
-        $name = validate_data($_POST['name'] ?? '');
-        $label = validate_data($_POST['label'] ?? '');
-        $description = validate_data($_POST['description'] ?? '');
+        $name = input('name');
+        $label = input('label');
+        $description = input('description');
         $fieldsJson = $_POST['fields_data'] ?? '[]';
         $fields = json_decode($fieldsJson, true);
 
@@ -1205,11 +1340,11 @@ class AdminController extends Controller
         }
 
         $entryData = [
-            'title' => validate_data($_POST['title'] ?? ''),
-            'slug' => validate_data($_POST['slug'] ?? ''),
-            'content' => $_POST['content'] ?? '',
+            'title' => input('title'),
+            'slug' => input('slug'),
+            'content' => SecuritySanitizer::sanitizeHtml((string)($_POST['content'] ?? '')),
             'type' => $type,
-            'status' => validate_data($_POST['status'] ?? 'draft'),
+            'status' => input('status', 'draft'),
             'author_id' => $_SESSION['ICTM_Auth']['user_id']
         ];
 
@@ -1298,19 +1433,27 @@ class AdminController extends Controller
 
         $db = db();
 
-        // Use PHP Reflection to access the private connection property of the QueryBuilder class
+        // Use PHP Reflection to access the private connection property of the QueryBuilder/SqliteBuilder class
         $reflection = new \ReflectionClass($db);
         $connProp = $reflection->getProperty('conn');
         $connProp->setAccessible(true);
         $conn = $connProp->getValue($db);
 
-        foreach ($tables as $table) {
+        foreach ($tables as $rawTable) {
+            $table = db_prefix($rawTable);
             $sqlDump .= "DROP TABLE IF EXISTS `$table`;\n";
 
             // Get structure
-            $showCreate = $db->query("SHOW CREATE TABLE `$table`");
-            if (is_array($showCreate) && !empty($showCreate)) {
-                $sqlDump .= $showCreate[0]['Create Table'] . ";\n\n";
+            if (defined('DATABASE_TYPE') && DATABASE_TYPE === 'sqlite') {
+                $showCreate = $db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", [$table]);
+                if (is_array($showCreate) && !empty($showCreate[0]['sql'])) {
+                    $sqlDump .= $showCreate[0]['sql'] . ";\n\n";
+                }
+            } else {
+                $showCreate = $db->query("SHOW CREATE TABLE `$table`");
+                if (is_array($showCreate) && !empty($showCreate)) {
+                    $sqlDump .= $showCreate[0]['Create Table'] . ";\n\n";
+                }
             }
 
             // Get data
@@ -1324,6 +1467,9 @@ class AdminController extends Controller
                     }
                     if (is_int($v) || is_float($v)) {
                         return $v;
+                    }
+                    if ($conn instanceof \PDO) {
+                        return $conn->quote((string)$v);
                     }
                     return "'" . $conn->real_escape_string((string)$v) . "'";
                 }, array_values($row));
@@ -1345,7 +1491,20 @@ class AdminController extends Controller
         $this->checkAdminOnly();
 
         if (isset($_FILES['import_file']) && $_FILES['import_file']['error'] === UPLOAD_ERR_OK) {
-            $sql = file_get_contents($_FILES['import_file']['tmp_name']);
+            $ext = strtolower(pathinfo((string)($_FILES['import_file']['name'] ?? ''), PATHINFO_EXTENSION));
+            if ($ext !== 'sql') {
+                flash('error_msg', 'Only .sql backup files are allowed.', 'alert alert-danger');
+                redirect('admin/import-export');
+                exit();
+            }
+
+            $sql = (string)file_get_contents($_FILES['import_file']['tmp_name']);
+            $sqlViolation = SecuritySanitizer::validateSqlImport($sql);
+            if ($sqlViolation !== null) {
+                flash('error_msg', 'Blocked unsafe SQL import: ' . $sqlViolation, 'alert alert-danger');
+                redirect('admin/import-export');
+                exit();
+            }
 
             // Strip SQL comments and empty lines
             $lines = explode("\n", $sql);
@@ -1430,6 +1589,20 @@ class AdminController extends Controller
         exit();
     }
 
+    private function normalizePublishDate(string $raw): ?string
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return null;
+        }
+        $normalized = str_replace('T', ' ', $raw);
+        $ts = strtotime($normalized);
+        if ($ts === false) {
+            return null;
+        }
+        return date('Y-m-d H:i:s', $ts);
+    }
+
     // 15. Ajax updateStatusApi for quick toggles
     public function updateStatusApi()
     {
@@ -1444,7 +1617,11 @@ class AdminController extends Controller
 
         $success = false;
         if ($action === 'post_status') {
-            $success = $this->postModel->update('posts', ['status' => $status], $id);
+            if (!in_array($status, ['draft', 'published', 'scheduled', 'expired'], true)) {
+                echo json_encode(['status' => 'error', 'message' => 'Invalid status value']);
+                exit();
+            }
+            $success = $this->postModel->update(db_prefix('posts'), ['status' => $status], $id);
         } elseif ($action === 'comment_status') {
             $success = $this->commentModel->updateCommentStatus($id, $status);
         } elseif ($action === 'user_status') {
@@ -1464,29 +1641,20 @@ class AdminController extends Controller
         exit();
     }
 
-    // 16. Custom Page Editor (Block-builder)
+    // 16. Redirect legacy block-builder URL to unified Modular Layout Builder
     public function pageEditor(string $id)
     {
-        $page = $this->postModel->getPostById((int)$id);
-        if (!$page || $page->type !== 'page') {
-            redirect('admin/pages');
-            exit();
-        }
-
-        $blocksJson = $this->postModel->getSingleMeta((int)$id, 'page_blocks', '[]');
-        $blocks = json_decode($blocksJson, true);
-
-        echo $this->view('admin/page_editor', [
-            'title' => 'Page Block Builder: ' . $page->title,
-            'page' => $page,
-            'blocks' => $blocks
-        ]);
+        redirect('admin/page/edit/' . (int)$id . '?mode=builder');
+        exit();
     }
 
     public function savePageEditor()
     {
         $id = (int)($_POST['page_id'] ?? 0);
-        $blocksJson = $_POST['blocks_data'] ?? '[]';
+        $rawBlocks = (string)($_POST['blocks_data'] ?? '[]');
+        $decodedBlocks = json_decode($rawBlocks, true);
+        $sanitizedBlocks = is_array($decodedBlocks) ? SecuritySanitizer::sanitizeBlocks($decodedBlocks) : [];
+        $blocksJson = json_encode($sanitizedBlocks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
 
         if ($id > 0) {
             $this->postModel->savePostMeta($id, ['page_blocks' => $blocksJson]);
@@ -1499,7 +1667,7 @@ class AdminController extends Controller
     public function customizeTheme(string $name)
     {
         $this->checkAdminOnly();
-        $name = validate_data($name);
+        $name = preg_replace('/[^a-zA-Z0-9_-]/', '', $name) ?? '';
 
         $configKey = "theme_{$name}_config";
         $configJson = $this->optionModel->getOption($configKey, '{}');
@@ -1520,32 +1688,122 @@ class AdminController extends Controller
     public function saveThemeCustomization(string $name)
     {
         $this->checkAdminOnly();
-        $name = validate_data($name);
+        $name = preg_replace('/[^a-zA-Z0-9_-]/', '', $name) ?? '';
 
-        $primaryColor = validate_data($_POST['primary_color'] ?? '');
-        $secondaryColor = validate_data($_POST['secondary_color'] ?? '');
-        $customCss = $_POST['custom_css'] ?? '';
-        $stickyHeader = isset($_POST['sticky_header']) ? '1' : '0';
+        if (!csrf_validate()) {
+            flash('error_msg', 'Security token expired. Please try again.', 'alert alert-danger');
+            redirect('admin/theme/customize/' . $name);
+            exit();
+        }
 
-        // Custom Styling & Scripts
-        $customCssCode  = $_POST['custom_css_code']   ?? '';
-        $headerScripts  = $_POST['header_scripts']     ?? '';
-        $footerScripts  = $_POST['footer_scripts']     ?? '';
+        $sanitizeHex = static function (string $key, string $fallback): string {
+            $val = trim(input($key, $fallback));
+            return preg_match('/^#[0-9a-fA-F]{3,8}$/', $val) ? $val : $fallback;
+        };
+
+        $allowedHeadingFonts = ['Saira', 'Inter', 'Poppins', 'Montserrat', 'Plus Jakarta Sans', 'Outfit', 'Oswald', 'Roboto', 'Merriweather', 'Playfair Display'];
+        $allowedBodyFonts = ['Lato', 'Inter', 'Open Sans', 'Roboto', 'Plus Jakarta Sans', 'Nunito', 'Source Sans 3', 'Work Sans'];
+        $allowedShadows = ['none', 'soft', 'medium', 'elevated'];
+        $allowedBgSizes = ['cover', 'contain', 'auto'];
+        $allowedBgRepeats = ['no-repeat', 'repeat', 'repeat-x', 'repeat-y'];
+        $allowedMapStyles = ['standard', 'grayscale', 'dark', 'muted'];
+
+        $headingFont = input('heading_font', 'Saira');
+        if (!in_array($headingFont, $allowedHeadingFonts, true)) {
+            $headingFont = 'Saira';
+        }
+        $bodyFont = input('body_font', 'Lato');
+        if (!in_array($bodyFont, $allowedBodyFonts, true)) {
+            $bodyFont = 'Lato';
+        }
+        $cardShadow = input('card_shadow', 'soft');
+        if (!in_array($cardShadow, $allowedShadows, true)) {
+            $cardShadow = 'soft';
+        }
+        $bodyBgSize = input('body_bg_size', 'cover');
+        if (!in_array($bodyBgSize, $allowedBgSizes, true)) {
+            $bodyBgSize = 'cover';
+        }
+        $bodyBgRepeat = input('body_bg_repeat', 'no-repeat');
+        if (!in_array($bodyBgRepeat, $allowedBgRepeats, true)) {
+            $bodyBgRepeat = 'no-repeat';
+        }
+        $mapStyle = input('map_style', 'standard');
+        if (!in_array($mapStyle, $allowedMapStyles, true)) {
+            $mapStyle = 'standard';
+        }
+
+        $cardRadius = max(0, min(32, input_int('card_radius', 16) ?? 16));
+        $baseFontSize = max(13, min(20, input_int('base_font_size', 16) ?? 16));
+        $lineHeightRaw = input_float('line_height', 1.65) ?? 1.65;
+        $lineHeight = number_format(max(1.2, min(2.2, $lineHeightRaw)), 2, '.', '');
+        $mapZoom = max(1, min(20, input_int('map_zoom', 16) ?? 16));
+        $mapHeight = max(200, min(700, input_int('map_height', 420) ?? 420));
+
+        $mapEmbedUrl = trim(input('map_embed_url', ''));
+        if ($mapEmbedUrl !== '' && !preg_match('#^https://(www\.google\.com/maps|maps\.google\.com/)#i', $mapEmbedUrl)) {
+            $mapEmbedUrl = '';
+        }
+
+        $postData = function_exists('request_data') ? request_data('post') : [];
 
         $config = [
-            'primary_color'   => $primaryColor,
-            'secondary_color' => $secondaryColor,
-            'custom_css'      => $customCss,
-            'sticky_header'   => $stickyHeader,
-            'custom_css_code' => $customCssCode,
-            'header_scripts'  => $headerScripts,
-            'footer_scripts'  => $footerScripts,
+            // Brand & General
+            'primary_color'    => $sanitizeHex('primary_color', '#1842b6'),
+            'secondary_color'  => $sanitizeHex('secondary_color', '#031445'),
+            'sticky_header'    => isset($postData['sticky_header']) ? '1' : '0',
+
+            // Navigation Color Scheme
+            'topbar_bg'        => $sanitizeHex('topbar_bg', '#031445'),
+            'nav_bg_start'     => $sanitizeHex('nav_bg_start', '#031445'),
+            'nav_bg_end'       => $sanitizeHex('nav_bg_end', '#1842b6'),
+            'nav_text_color'   => $sanitizeHex('nav_text_color', '#ffffff'),
+            'nav_hover_color'  => $sanitizeHex('nav_hover_color', '#26d48c'),
+            'nav_cta_bg'       => $sanitizeHex('nav_cta_bg', '#26d48c'),
+            'nav_cta_text'     => $sanitizeHex('nav_cta_text', '#031445'),
+
+            // Card Styling
+            'card_bg'          => $sanitizeHex('card_bg', '#ffffff'),
+            'card_border_color' => $sanitizeHex('card_border_color', '#e4eaf3'),
+            'card_radius'      => (string)$cardRadius,
+            'card_shadow'      => $cardShadow,
+            'card_hover_lift'  => isset($postData['card_hover_lift']) ? '1' : '0',
+
+            // Background Properties
+            'body_bg'          => $sanitizeHex('body_bg', '#ffffff'),
+            'surface_bg'       => $sanitizeHex('surface_bg', '#f5f8fd'),
+            'footer_bg'        => $sanitizeHex('footer_bg', '#020c2b'),
+            'body_bg_image'    => trim(input('body_bg_image', '')),
+            'body_bg_size'     => $bodyBgSize,
+            'body_bg_repeat'   => $bodyBgRepeat,
+
+            // Typography Settings
+            'heading_font'     => $headingFont,
+            'body_font'        => $bodyFont,
+            'base_font_size'   => (string)$baseFontSize,
+            'line_height'      => $lineHeight,
+            'body_text_color'  => $sanitizeHex('body_text_color', '#0f172a'),
+            'muted_text_color' => $sanitizeHex('muted_text_color', '#5b657a'),
+
+            // Google Map Settings
+            'map_enabled'      => isset($postData['map_enabled']) ? '1' : '0',
+            'map_query'        => trim(input('map_query', '')),
+            'map_embed_url'    => $mapEmbedUrl,
+            'map_zoom'         => (string)$mapZoom,
+            'map_height'       => (string)$mapHeight,
+            'map_style'        => $mapStyle,
+
+            // Advanced Custom Code (sanitized CSS only; arbitrary tracking/scripts disabled)
+            'custom_css'       => SecuritySanitizer::sanitizeCss((string)($postData['custom_css'] ?? '')),
+            'custom_css_code'  => SecuritySanitizer::sanitizeCss((string)($postData['custom_css_code'] ?? '')),
+            'header_scripts'   => '',
+            'footer_scripts'   => '',
         ];
 
         $config = apply_filters('admin_theme_customize_save_config', $config, $name);
 
         $configKey = "theme_{$name}_config";
-        $this->optionModel->updateOption($configKey, json_encode($config));
+        $this->optionModel->updateOption($configKey, json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}');
 
         do_action('admin_theme_customize_saved', $name, $config);
 

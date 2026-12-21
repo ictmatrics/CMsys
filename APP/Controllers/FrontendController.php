@@ -33,22 +33,30 @@ class FrontendController extends Controller
         $this->menuModel = new MenuModel();
 
         $this->checkMaintenance();
+        if (file_exists(APPPATH . 'Helpers/shortcode_helper.php')) {
+            require_once APPPATH . 'Helpers/shortcode_helper.php';
+        }
         boot_active_modules();
         (new ExtensionModel())->bootActiveModules();
     }
 
     public function view(string $view, array $data = []): string
     {
-        $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
+        $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
 
         if (str_starts_with($view, 'Themes/')) {
             $parts = explode('/', substr($view, 7), 2);
             $themeName = $parts[0] ?? '';
             $subView = $parts[1] ?? '';
-            $vendorThemeFile = $vendorsDir . 'themes/' . $themeName . '/' . $subView . '.php';
+            $candidates = [
+                $vendorsDir . 'Themes/' . $themeName . '/' . $subView . '.php',
+                $vendorsDir . 'themes/' . $themeName . '/' . $subView . '.php',
+            ];
 
-            if (file_exists($vendorThemeFile)) {
-                return $this->renderDirectViewFile($vendorThemeFile, $data);
+            foreach ($candidates as $vendorThemeFile) {
+                if (file_exists($vendorThemeFile)) {
+                    return $this->renderDirectViewFile($vendorThemeFile, $data);
+                }
             }
         }
 
@@ -57,12 +65,7 @@ class FrontendController extends Controller
 
     private function renderDirectViewFile(string $viewFile, array $data = []): string
     {
-        $content = file_get_contents($viewFile);
-        $content = preg_replace('/\{\{([^}]+)\}\}/', '<?php echo $1; ?>', $content);
-        ob_start();
-        extract($data);
-        eval('?>' . $content);
-        return ob_get_clean() ?: '';
+        return \App\Libraries\VendorViewRenderer::render($this, $viewFile, $data);
     }
 
     private function getLayoutData(): array
@@ -92,10 +95,11 @@ class FrontendController extends Controller
         $themeConfig = json_decode($themeConfigJson, true) ?: [];
 
 
-        return [
+        $layoutData = [
             'theme_name' => $theme,
             'theme_config' => $themeConfig,
             'site_title' => $this->optionModel->getOption('site_title', 'CMsys Website'),
+            'site_tagline' => $this->optionModel->getOption('site_tagline', ''),
             'site_description' => $this->optionModel->getOption('site_description'),
             'site_logo' => $this->optionModel->getOption('site_logo'),
             'site_favicon' => $this->optionModel->getOption('site_favicon'),
@@ -113,6 +117,12 @@ class FrontendController extends Controller
             'widget_trending_posts' => $trendingPosts,
             'widget_pages' => $pages
         ];
+
+        if (function_exists('apply_filters')) {
+            $layoutData = apply_filters('ictech_layout_data', $layoutData);
+        }
+
+        return $layoutData;
     }
 
     private function isAuthorized(object $content): bool
@@ -192,21 +202,8 @@ class FrontendController extends Controller
             }
         }
 
-        // Block-builder blocks integration
-        $blocksJson = $this->postModel->getSingleMeta((int)$page->id, 'page_blocks', '[]');
-        $blocks = json_decode($blocksJson, true);
-
-        if (function_exists('apply_filters')) {
-            $page->content = apply_filters('the_content', $page->content);
-        }
-
-        $data = array_merge($this->getLayoutData(), [
-            'page' => $page,
-            'blocks' => $blocks,
-            'title' => $page->title
-        ]);
-
-        echo $this->view('Themes/' . $data['theme_name'] . '/page', $data);
+        $resolved = \App\Libraries\CmsPageRenderer::prepare($page, $this->getLayoutData(), $this->postModel);
+        echo $this->view($resolved['view'], $resolved['data']);
     }
 
     public function detail(string $slug)
@@ -263,21 +260,8 @@ class FrontendController extends Controller
                 }
             }
 
-            // Block-builder blocks integration
-            $blocksJson = $this->postModel->getSingleMeta((int)$page->id, 'page_blocks', '');
-            $blocks = !empty($blocksJson) ? json_decode($blocksJson, true) : [];
-
-            if (function_exists('apply_filters')) {
-                $page->content = apply_filters('the_content', $page->content);
-            }
-
-            $data = array_merge($this->getLayoutData(), [
-                'page' => $page,
-                'blocks' => $blocks,
-                'title' => $page->title
-            ]);
-
-            echo $this->view('Themes/' . $data['theme_name'] . '/page', $data);
+            $resolved = \App\Libraries\CmsPageRenderer::prepare($page, $this->getLayoutData(), $this->postModel);
+            echo $this->view($resolved['view'], $resolved['data']);
             return;
         }
 
@@ -355,15 +339,33 @@ class FrontendController extends Controller
 
     public function addComment()
     {
-        $postId = (int)($_POST['post_id'] ?? 0);
-        $name = validate_data($_POST['author_name'] ?? '');
-        $email = validate_data($_POST['author_email'] ?? '');
-        $content = validate_data($_POST['content'] ?? '');
+        if (!csrf_validate()) {
+            flash('comment_msg', 'Security token expired. Please try again.', 'alert alert-danger');
+            $referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
+            if ($referer !== '' && str_starts_with($referer, BASE_URL)) {
+                header('Location: ' . $referer);
+                exit();
+            }
+            redirect('');
+        }
 
-        if ($postId <= 0 || empty($name) || empty($email) || empty($content)) {
-            flash('comment_msg', 'All fields are required!', 'alert alert-danger');
-            header('Location: ' . $_SERVER['HTTP_REFERER']);
-            exit();
+        $postId = input_int('post_id', 0) ?? 0;
+        $name = input('author_name');
+        $email = input_email('author_email');
+        $content = input('content');
+
+        $redirectBack = static function () use ($postId): void {
+            $referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
+            if ($referer !== '' && str_starts_with($referer, BASE_URL)) {
+                header('Location: ' . $referer);
+                exit();
+            }
+            redirect('');
+        };
+
+        if ($postId <= 0 || $name === '' || $email === '' || $content === '') {
+            flash('comment_msg', 'All fields are required and email must be valid!', 'alert alert-danger');
+            $redirectBack();
         }
 
         $commentId = $this->commentModel->saveComment([
@@ -376,10 +378,10 @@ class FrontendController extends Controller
 
         if ($commentId) {
             flash('comment_msg', 'Comment submitted and is awaiting moderation!', 'alert alert-success');
-            
+
             // Check triggers for notifications
-            $triggers = json_decode($this->optionModel->getOption('notify_triggers', '[]'), true);
-            if (in_array('comment_added', $triggers, true)) {
+            $triggers = json_decode((string)$this->optionModel->getOption('notify_triggers', '[]'), true);
+            if (is_array($triggers) && in_array('comment_added', $triggers, true)) {
                 $adminEmail = $this->optionModel->getOption('site_email');
                 if (!empty($adminEmail)) {
                     $subject = "New Comment Pending Moderation";
@@ -391,8 +393,7 @@ class FrontendController extends Controller
             flash('comment_msg', 'Failed to submit comment. Try again.', 'alert alert-danger');
         }
 
-        header('Location: ' . $_SERVER['HTTP_REFERER']);
-        exit();
+        $redirectBack();
     }
 
     public function cptEntry(string $type, string $slug)
@@ -429,7 +430,12 @@ class FrontendController extends Controller
     private function checkMaintenance(): void
     {
         try {
-            $rows = db()->query("SHOW TABLES LIKE 'site_options'");
+            $optionsTable = db_prefix('site_options');
+            if (defined('DATABASE_TYPE') && DATABASE_TYPE === 'sqlite') {
+                $rows = db()->query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", [$optionsTable]);
+            } else {
+                $rows = db()->query("SHOW TABLES LIKE ?", [$optionsTable]);
+            }
             if (empty($rows)) {
                 return;
             }

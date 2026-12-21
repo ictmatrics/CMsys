@@ -49,10 +49,10 @@
                             <?php foreach ($categories as $cat) { ?>
                                 <tr id="row{{ $cat['id'] }}">
                                     <td>{{ $cat['id'] }}</td>
-                                    <td><strong>{{ htmlspecialchars($cat['name'], ENT_QUOTES, 'UTF-8') }}</strong></td>
-                                    <td><span class="font-monospace text-muted">{{ htmlspecialchars($cat['slug'], ENT_QUOTES, 'UTF-8') }}</span></td>
+                                    <td><strong>{{ esc((string)$cat['name']) }}</strong></td>
+                                    <td><span class="font-monospace text-muted">{{ esc((string)$cat['slug']) }}</span></td>
                                     <td class="text-end">
-                                        <button class="btn btn-sm btn-outline-primary btn-edit" data-id="{{ $cat['id'] }}" data-name="{{ htmlspecialchars($cat['name'], ENT_QUOTES, 'UTF-8') }}" data-slug="{{ htmlspecialchars($cat['slug'], ENT_QUOTES, 'UTF-8') }}"><i class="fa-solid fa-pen-to-square"></i></button>
+                                        <button class="btn btn-sm btn-outline-primary btn-edit" data-id="{{ $cat['id'] }}" data-name="{{ esc_attr((string)$cat['name']) }}" data-slug="{{ esc_attr((string)$cat['slug']) }}"><i class="fa-solid fa-pen-to-square"></i></button>
                                         <button class="btn btn-sm btn-outline-danger delete" data-id="{{ $cat['id'] }}" data-action="delete" data-url="{{ pathto('admin/category/delete') }}"><i class="fa-solid fa-trash-can"></i></button>
                                     </td>
                                 </tr>

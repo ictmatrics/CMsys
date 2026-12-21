@@ -55,9 +55,6 @@ $time_formats = [
                             <button class="nav-link text-start py-3 px-4 mb-2 rounded-3 border-0 d-flex align-items-center" id="seo-tab" data-bs-toggle="tab" data-bs-target="#seo" type="button" role="tab" aria-controls="seo" aria-selected="false">
                                 <i class="fa-solid fa-magnifying-glass me-3 fs-5"></i> <span>Global SEO</span>
                             </button>
-                            <button class="nav-link text-start py-3 px-4 mb-2 rounded-3 border-0 d-flex align-items-center" id="analytics-tab" data-bs-toggle="tab" data-bs-target="#analytics" type="button" role="tab" aria-controls="analytics" aria-selected="false">
-                                <i class="fa-solid fa-chart-line me-3 fs-5"></i> <span>Analytics</span>
-                            </button>
                         </div>
 
                         <!-- Tab Contents -->
@@ -73,18 +70,18 @@ $time_formats = [
                                     <div class="row">
                                         <div class="col-md-6 mb-3">
                                             <label for="site_title" class="form-label font-weight-bold">Site Title</label>
-                                            <input type="text" name="site_title" id="site_title" class="form-control" value="{{ htmlspecialchars($site_title, ENT_QUOTES, 'UTF-8') }}" required>
+                                            <input type="text" name="site_title" id="site_title" class="form-control" value="{{ esc_attr((string)$site_title) }}" required>
                                         </div>
                                         <div class="col-md-6 mb-3">
                                             <label for="site_tagline" class="form-label font-weight-bold">Site Tagline</label>
-                                            <input type="text" name="site_tagline" id="site_tagline" class="form-control" value="{{ htmlspecialchars($site_tagline ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                            <input type="text" name="site_tagline" id="site_tagline" class="form-control" value="{{ esc_attr((string)($site_tagline ?? '')) }}">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-md-6 mb-3">
                                             <label for="site_email" class="form-label font-weight-bold">Site Email Address</label>
-                                            <input type="email" name="site_email" id="site_email" class="form-control" value="{{ htmlspecialchars($site_email, ENT_QUOTES, 'UTF-8') }}" required>
+                                            <input type="email" name="site_email" id="site_email" class="form-control" value="{{ esc_attr((string)$site_email) }}" required>
                                         </div>
                                         <div class="col-md-6 mb-3">
                                             <label for="site_timezone" class="form-label font-weight-bold">Timezone</label>
@@ -159,7 +156,7 @@ $time_formats = [
                                             </div>
                                             <div class="flex-grow-1">
                                                 <div class="input-group">
-                                                    <input type="text" name="site_logo" id="site_logo" class="form-control bg-white font-monospace" placeholder="Choose a logo file" value="{{ htmlspecialchars($logo ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                                    <input type="text" name="site_logo" id="site_logo" class="form-control bg-white font-monospace" placeholder="Choose a logo file" value="{{ esc_attr((string)($logo ?? '')) }}">
                                                     <button class="btn btn-primary btn-select-media" type="button" data-target="site_logo"><i class="fa-solid fa-images me-1"></i> Select</button>
                                                     <button class="btn btn-danger btn-clear-media" type="button" data-target="site_logo"><i class="fa-solid fa-trash me-1"></i> Clear</button>
                                                 </div>
@@ -178,7 +175,7 @@ $time_formats = [
                                             </div>
                                             <div class="flex-grow-1">
                                                 <div class="input-group">
-                                                    <input type="text" name="site_favicon" id="site_favicon" class="form-control bg-white font-monospace" placeholder="Choose a favicon file" value="{{ htmlspecialchars($favicon ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                                    <input type="text" name="site_favicon" id="site_favicon" class="form-control bg-white font-monospace" placeholder="Choose a favicon file" value="{{ esc_attr((string)($favicon ?? '')) }}">
                                                     <button class="btn btn-primary btn-select-media" type="button" data-target="site_favicon"><i class="fa-solid fa-images me-1"></i> Select</button>
                                                     <button class="btn btn-danger btn-clear-media" type="button" data-target="site_favicon"><i class="fa-solid fa-trash me-1"></i> Clear</button>
                                                 </div>
@@ -197,7 +194,7 @@ $time_formats = [
                                             </div>
                                             <div class="flex-grow-1">
                                                 <div class="input-group">
-                                                    <input type="text" name="site_loader" id="site_loader" class="form-control bg-white font-monospace" placeholder="Choose a loader file" value="{{ htmlspecialchars($loader ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                                    <input type="text" name="site_loader" id="site_loader" class="form-control bg-white font-monospace" placeholder="Choose a loader file" value="{{ esc_attr((string)($loader ?? '')) }}">
                                                     <button class="btn btn-primary btn-select-media" type="button" data-target="site_loader"><i class="fa-solid fa-images me-1"></i> Select</button>
                                                     <button class="btn btn-danger btn-clear-media" type="button" data-target="site_loader"><i class="fa-solid fa-trash me-1"></i> Clear</button>
                                                 </div>
@@ -247,7 +244,7 @@ $time_formats = [
                                                     <select name="page_on_front" id="page_on_front" class="form-select">
                                                         <option value="0">-- Select Page --</option>
                                                         <?php foreach ($pages as $p) { ?>
-                                                            <option value="{{ $p['id'] }}" {{ (string)$page_on_front === (string)$p['id'] ? 'selected' : '' }}>{{ htmlspecialchars($p['title'], ENT_QUOTES, 'UTF-8') }}</option>
+                                                            <option value="{{ $p['id'] }}" {{ (string)$page_on_front === (string)$p['id'] ? 'selected' : '' }}>{{ esc((string)$p['title']) }}</option>
                                                         <?php } ?>
                                                     </select>
                                                 </div>
@@ -261,7 +258,7 @@ $time_formats = [
                                                     <select name="page_for_posts" id="page_for_posts" class="form-select">
                                                         <option value="0">-- Select Page --</option>
                                                         <?php foreach ($pages as $p) { ?>
-                                                            <option value="{{ $p['id'] }}" {{ (string)$page_for_posts === (string)$p['id'] ? 'selected' : '' }}>{{ htmlspecialchars($p['title'], ENT_QUOTES, 'UTF-8') }}</option>
+                                                            <option value="{{ $p['id'] }}" {{ (string)$page_for_posts === (string)$p['id'] ? 'selected' : '' }}>{{ esc((string)$p['title']) }}</option>
                                                         <?php } ?>
                                                     </select>
                                                 </div>
@@ -275,7 +272,7 @@ $time_formats = [
                                             <label for="posts_per_page" class="form-label font-weight-bold mb-0">Blog pages show at most</label>
                                         </div>
                                         <div class="col-auto" style="width: 100px;">
-                                            <input type="number" name="posts_per_page" id="posts_per_page" class="form-control text-center" value="{{ htmlspecialchars($posts_per_page, ENT_QUOTES, 'UTF-8') }}" min="1" max="100">
+                                            <input type="number" name="posts_per_page" id="posts_per_page" class="form-control text-center" value="{{ esc_attr((string)$posts_per_page) }}" min="1" max="100">
                                         </div>
                                         <div class="col-auto">
                                             <span class="text-muted">posts</span>
@@ -297,13 +294,13 @@ $time_formats = [
 
                                     <div class="mb-4">
                                         <label for="meta_keywords" class="form-label font-weight-bold">Global Meta Keywords</label>
-                                        <input type="text" name="meta_keywords" id="meta_keywords" class="form-control" placeholder="Add keywords, press Enter" value="{{ htmlspecialchars($meta_keywords ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                        <input type="text" name="meta_keywords" id="meta_keywords" class="form-control" placeholder="Add keywords, press Enter" value="{{ esc_attr((string)($meta_keywords ?? '')) }}">
                                         <div class="form-text text-muted mt-1">Meta keyword labels for search indexing.</div>
                                     </div>
 
                                     <div class="mb-4">
                                         <label for="site_description" class="form-label font-weight-bold">Global Meta Description</label>
-                                        <textarea name="site_description" id="site_description" class="form-control" rows="3" placeholder="Summary tag for search result snippets...">{{ htmlspecialchars($site_description, ENT_QUOTES, 'UTF-8') }}</textarea>
+                                        <textarea name="site_description" id="site_description" class="form-control" rows="3" placeholder="Summary tag for search result snippets...">{{ esc((string)$site_description) }}</textarea>
                                         <div class="form-text text-muted mt-1">Summary tag for search result snippets.</div>
                                     </div>
 
@@ -311,25 +308,6 @@ $time_formats = [
 
                                 <div class="text-end">
                                     <button type="submit" class="btn btn-primary px-5 py-2 font-weight-bold shadow-sm rounded-3"><i class="fa-solid fa-save me-2"></i> Save SEO Settings</button>
-                                </div>
-                            </div>
-
-                            <!-- 5. Analytics Integration Tab -->
-                            <div class="tab-pane fade" id="analytics" role="tabpanel" aria-labelledby="analytics-tab">
-                                <div class="border rounded-4 p-4 bg-white shadow-sm mb-4">
-                                    <h5 class="border-bottom pb-3 mb-4 font-weight-bold text-dark d-flex align-items-center">
-                                        <i class="fa-solid fa-chart-line me-2 text-primary"></i> Analytics Integration
-                                    </h5>
-
-                                    <div class="mb-2">
-                                        <label for="analytics_code" class="form-label font-weight-bold">Tracking script headers</label>
-                                        <textarea name="analytics_code" id="analytics_code" class="form-control font-monospace" rows="6" placeholder="<script>&#10;  // Google Analytics code here&#10;</script>">{{ htmlspecialchars($analytics_code ?? '', ENT_QUOTES, 'UTF-8') }}</textarea>
-                                        <div class="form-text text-muted mt-1">Paste trackers block (Google Analytics, Facebook Pixel, etc.). Will be loaded on public header.</div>
-                                    </div>
-                                </div>
-
-                                <div class="text-end">
-                                    <button type="submit" class="btn btn-primary px-5 py-2 font-weight-bold shadow-sm rounded-3"><i class="fa-solid fa-save me-2"></i> Save Analytics Settings</button>
                                 </div>
                             </div>
 

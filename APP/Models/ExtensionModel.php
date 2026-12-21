@@ -7,6 +7,7 @@ use System\Config\Model;
 use System\Config\QueryBuilder;
 use ZipArchive;
 use App\Models\OptionModel;
+use App\Libraries\SecuritySanitizer;
 
 class ExtensionModel extends BaseModel
 {
@@ -29,6 +30,11 @@ class ExtensionModel extends BaseModel
     {
         if (!class_exists('ZipArchive')) {
             return ['status' => 'error', 'message' => 'ZipArchive class not found in PHP.'];
+        }
+
+        $zipScan = SecuritySanitizer::scanExtensionZip($zipPath);
+        if (!$zipScan['ok']) {
+            return ['status' => 'error', 'message' => $zipScan['error'] ?? 'Unsafe extension archive rejected.'];
         }
 
         $zip = new ZipArchive();
@@ -78,12 +84,14 @@ class ExtensionModel extends BaseModel
             return ['status' => 'error', 'message' => 'The ' . $name . ' theme is a core system template and cannot be overwritten.'];
         }
 
-        // Target directories: /app/vendors/themes/{theme_name} and /app/vendors/modules/{module_name}
-        $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
+        // Target directories: APP/Vendors/Themes/{theme_name} and APP/Vendors/Modules/{module_name}
+        $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
         if ($type === 'theme') {
-            $destDir = $vendorsDir . 'themes/' . $name . '/';
+            $themesSub = is_dir($vendorsDir . 'Themes') ? 'Themes/' : 'themes/';
+            $destDir = $vendorsDir . $themesSub . $name . '/';
         } else {
-            $destDir = $vendorsDir . 'modules/' . $name . '/';
+            $modulesSub = is_dir($vendorsDir . 'Modules') ? 'Modules/' : 'modules/';
+            $destDir = $vendorsDir . $modulesSub . $name . '/';
         }
 
         // Ensure parent directory exists
@@ -141,7 +149,6 @@ class ExtensionModel extends BaseModel
         }
 
         // 4. Update Database Registry
-        $db = new QueryBuilder();
         if ($type === 'theme') {
             $existing = $this->find_single($this->themesTable, null, '', [['name', '=', $name]]);
             if ($existing) {
@@ -210,16 +217,18 @@ class ExtensionModel extends BaseModel
             return false;
         }
 
-        $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
+        $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
         if ($type === 'theme') {
-            $destDir = $vendorsDir . 'themes/' . $name . '/';
+            $themesSub = is_dir($vendorsDir . 'Themes') ? 'Themes/' : 'themes/';
+            $destDir = $vendorsDir . $themesSub . $name . '/';
             // Allow cleaning up non-core legacy themes if existing in Views/Themes
             if (!is_dir($destDir) && is_dir(APPPATH . 'Views/Themes/' . $name . '/')) {
                 $destDir = APPPATH . 'Views/Themes/' . $name . '/';
             }
             $registryTable = $this->themesTable;
         } else {
-            $destDir = $vendorsDir . 'modules/' . $name . '/';
+            $modulesSub = is_dir($vendorsDir . 'Modules') ? 'Modules/' : 'modules/';
+            $destDir = $vendorsDir . $modulesSub . $name . '/';
             if (!is_dir($destDir) && is_dir(APPPATH . 'Modules/' . $name . '/')) {
                 $destDir = APPPATH . 'Modules/' . $name . '/';
             }
@@ -251,15 +260,19 @@ class ExtensionModel extends BaseModel
             return;
         }
         $booted = true;
+        if (file_exists(APPPATH . 'Helpers/shortcode_helper.php')) {
+            require_once APPPATH . 'Helpers/shortcode_helper.php';
+        }
 
         try {
             $activeModules = $this->find_all($this->modulesTable, '', [['is_active', '=', 1]]);
             if ($activeModules) {
-                $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
+                $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
+                $modulesSub = is_dir($vendorsDir . 'Modules') ? 'Modules/' : 'modules/';
                 foreach ($activeModules as $module) {
                     $moduleName = is_array($module) ? ($module['name'] ?? '') : ($module->name ?? '');
                     if (!empty($moduleName)) {
-                        $initFile = $vendorsDir . 'modules/' . $moduleName . '/init.php';
+                        $initFile = $vendorsDir . $modulesSub . $moduleName . '/init.php';
                         if (file_exists($initFile)) {
                             require_once $initFile;
                         } elseif (file_exists(APPPATH . 'Modules/' . $moduleName . '/init.php')) {
@@ -275,9 +288,20 @@ class ExtensionModel extends BaseModel
 
     private function runSqlFile(string $filePath): void
     {
-        $sql = file_get_contents($filePath);
+        $sql = (string)file_get_contents($filePath);
+        $prefix = db_prefix('');
+        if ($prefix !== '' && $prefix !== 'tblcmsys_') {
+            $sql = str_replace('tblcmsys_', $prefix, $sql);
+        }
+
+        if (defined('DATABASE_TYPE') && DATABASE_TYPE === 'sqlite') {
+            $sql = preg_replace('/\bINT\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b/i', 'INTEGER PRIMARY KEY AUTOINCREMENT', $sql) ?? $sql;
+            $sql = preg_replace('/\bENGINE\s*=\s*InnoDB[^;]*/i', '', $sql) ?? $sql;
+            $sql = preg_replace('/\bLONGTEXT\b|\bTINYINT\b/i', 'TEXT', $sql) ?? $sql;
+        }
+
         $queries = array_filter(array_map('trim', explode(';', $sql)));
-        $db = new QueryBuilder();
+        $db = db();
         foreach ($queries as $query) {
             if (!empty($query)) {
                 $db->query($query);

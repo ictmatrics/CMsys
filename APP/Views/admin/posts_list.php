@@ -12,10 +12,11 @@
                 <thead class="table-light">
                     <tr>
                         <th width="5%">ID</th>
-                        <th width="40%">Title</th>
+                        <th width="35%">Title</th>
                         <th width="15%">Status</th>
-                        <th width="20%">Publish Date</th>
-                        <th width="20%" class="text-end">Actions</th>
+                        <th width="15%">Layout Builder</th>
+                        <th width="15%">Publish Date</th>
+                        <th width="15%" class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -23,21 +24,25 @@
                         <tr id="row{{ $post['id'] }}">
                             <td>{{ $post['id'] }}</td>
                             <td>
-                                <strong class="d-block">{{ htmlspecialchars($post['title'], ENT_QUOTES, 'UTF-8') }}</strong>
-                                <small class="text-muted font-monospace">/{{ $post['slug'] }}</small>
+                                <strong class="d-block">{{ esc((string)$post['title']) }}</strong>
+                                <small class="text-muted font-monospace">/{{ esc((string)$post['slug']) }}</small>
                             </td>
                             <td>
                                 <select class="form-select form-select-sm status-toggle" data-id="{{ $post['id'] }}" data-action="post_status" style="width: 120px;">
-                                    <option value="draft" <?= $post['status'] === 'draft' ? 'selected' : '' ?>>Draft</option>
-                                    <option value="published" <?= $post['status'] === 'published' ? 'selected' : '' ?>>Published</option>
-                                    <option value="expired" <?= $post['status'] === 'expired' ? 'selected' : '' ?>>Expired</option>
-                                    <option value="scheduled" <?= $post['status'] === 'scheduled' ? 'selected' : '' ?>>Scheduled</option>
+                                    <option value="draft" {{ $post['status'] === 'draft' ? 'selected' : '' }}>Draft</option>
+                                    <option value="published" {{ $post['status'] === 'published' ? 'selected' : '' }}>Published</option>
+                                    <option value="expired" {{ $post['status'] === 'expired' ? 'selected' : '' }}>Expired</option>
+                                    <option value="scheduled" {{ $post['status'] === 'scheduled' ? 'selected' : '' }}>Scheduled</option>
                                 </select>
                             </td>
                             <td>
-                                {{ $post['publish_date'] ?? $post['created_at'] }}
+                                <a href="{{ pathto('admin/post/edit/' . $post['id'] . '?mode=builder') }}" class="btn btn-sm btn-outline-info font-weight-bold"><i class="fa-solid fa-table-cells-large me-1"></i> Layout Builder</a>
+                            </td>
+                            <td>
+                                {{ esc((string)($post['publish_date'] ?? $post['created_at'])) }}
                             </td>
                             <td class="text-end">
+                                <a href="{{ pathto((string)$post['slug']) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="View Post"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
                                 <a href="{{ pathto('admin/post/edit/' . $post['id']) }}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square"></i></a>
                                 <button class="btn btn-sm btn-outline-danger delete" data-id="{{ $post['id'] }}" data-action="delete" data-url="{{ pathto('admin/post/delete') }}"><i class="fa-solid fa-trash-can"></i></button>
                             </td>

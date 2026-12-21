@@ -6,9 +6,6 @@
     <title>Page Not Found!</title>
 </head>
 <body style="background: #050307">
-    <img src="images/404.jpg" width="100%" alt="Your are lost" srcset="">
- <?php if (isset($errorMessage)): ?>
-            <pre><?php echo htmlspecialchars($errorMessage); ?></pre>
-        <?php endif; ?>
+    <img src="images/404.jpg" width="100%" alt="You are lost">
 </body>
 </html>

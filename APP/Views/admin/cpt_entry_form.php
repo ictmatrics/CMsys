@@ -1,8 +1,8 @@
 {{ $this->view('admin/layout/header', ['title' => $title]) }}
 
 <form id="cptEntryForm" class="wow animate__animated animate__fadeInUp">
-    <input type="hidden" name="id" value="<?= $entry ? $entry->id : '' ?>">
-    <input type="hidden" name="type" value="{{ $cpt['name'] }}">
+    <input type="hidden" name="id" value="{{ $entry ? $entry->id : '' }}">
+    <input type="hidden" name="type" value="{{ esc_attr((string)($cpt['name'] ?? $cpt['slug'] ?? '')) }}">
     
     <div class="row">
         <!-- Main Form Column -->
@@ -10,18 +10,18 @@
             <div class="card card-custom mb-4">
                 <div class="card-body card-custom-body">
                     <div class="mb-3">
-                        <label for="title" class="form-label font-weight-bold">{{ $cpt['label'] }} Title</label>
-                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter title here" value="<?= $entry ? htmlspecialchars($entry->title, ENT_QUOTES, 'UTF-8') : '' ?>" required>
+                        <label for="title" class="form-label font-weight-bold">{{ esc((string)($cpt['label'] ?? 'Entry')) }} Title</label>
+                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter title here" value="{{ $entry ? esc_attr((string)$entry->title) : '' }}" required>
                     </div>
 
                     <div class="mb-3">
                         <label for="slug" class="form-label">URL Slug (Leave blank to generate automatically)</label>
-                        <input type="text" name="slug" id="slug" class="form-control" placeholder="e.g. entry-slug" value="<?= $entry ? htmlspecialchars($entry->slug, ENT_QUOTES, 'UTF-8') : '' ?>">
+                        <input type="text" name="slug" id="slug" class="form-control" placeholder="e.g. entry-slug" value="{{ $entry ? esc_attr((string)$entry->slug) : '' }}">
                     </div>
 
                     <div class="mb-4">
                         <label for="content" class="form-label">Description / Content</label>
-                        <textarea name="content" id="content" class="editor"><?= $entry ? $entry->content : '' ?></textarea>
+                        <textarea name="content" id="content" class="editor">{{ $entry ? $entry->content : '' }}</textarea>
                     </div>
 
                     <!-- Custom fields dynamically loaded based on schema -->
@@ -30,16 +30,16 @@
                         <h5 class="mb-3"><i class="fa-solid fa-shapes text-primary me-2"></i> Custom Fields Data</h5>
                         
                         <?php foreach ($cpt['fields'] as $field) { 
-                            $val = isset($meta[$field['name']]) ? $meta[$field['name']] : '';
+                            $val = isset($meta[$field['name']]) ? (string)$meta[$field['name']] : '';
                             ?>
                             <div class="mb-3">
-                                <label for="field_{{ $field['name'] }}" class="form-label font-weight-bold">{{ ucwords($field['name']) }}</label>
+                                <label for="field_{{ $field['name'] }}" class="form-label font-weight-bold">{{ esc(ucwords((string)$field['name'])) }}</label>
                                 <?php if ($field['type'] === 'textarea') { ?>
-                                    <textarea name="{{ $field['name'] }}" id="field_{{ $field['name'] }}" class="form-control" rows="3"><?= htmlspecialchars($val, ENT_QUOTES, 'UTF-8') ?></textarea>
+                                    <textarea name="{{ $field['name'] }}" id="field_{{ $field['name'] }}" class="form-control" rows="3">{{ esc($val) }}</textarea>
                                 <?php } elseif ($field['type'] === 'number') { ?>
-                                    <input type="number" name="{{ $field['name'] }}" id="field_{{ $field['name'] }}" class="form-control" value="{{ htmlspecialchars($val, ENT_QUOTES, 'UTF-8') }}">
+                                    <input type="number" name="{{ $field['name'] }}" id="field_{{ $field['name'] }}" class="form-control" value="{{ esc_attr($val) }}">
                                 <?php } else { ?>
-                                    <input type="text" name="{{ $field['name'] }}" id="field_{{ $field['name'] }}" class="form-control" value="{{ htmlspecialchars($val, ENT_QUOTES, 'UTF-8') }}">
+                                    <input type="text" name="{{ $field['name'] }}" id="field_{{ $field['name'] }}" class="form-control" value="{{ esc_attr($val) }}">
                                 <?php } ?>
                             </div>
                         <?php } ?>

@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+require_once APPPATH . 'Helpers/escape_helper.php';
+require_once APPPATH . 'Helpers/shortcode_helper.php';
+
+\App\Libraries\SecuritySanitizer::sendSecurityHeaders();
+
 /**
  * --------------------------------------------------------------------------
  * Route Definitions
@@ -29,6 +34,7 @@ $router->get('/category/{slug}', 'FrontendController@category');
 $router->get('/tag/{slug}', 'FrontendController@tag');
 $router->post('/comment/add', 'FrontendController@addComment');
 $router->get('/cpt/{type}/{slug}', 'FrontendController@cptEntry');
+$router->get('/page/{slug}', 'FrontendController@page');
 $router->get('/{slug}', 'FrontendController@detail');
 
 // Administration Control Panel Routes

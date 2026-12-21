@@ -48,7 +48,7 @@
                     <?php } else { ?>
                         <!-- Standard Summernote rich-text content -->
                         <div class="normal-page-content" style="line-height: 1.8; font-size: 1.1rem;">
-                            <?php echo $page->content; ?>
+                            <?php echo \App\Libraries\SecuritySanitizer::sanitizeHtml((string)$page->content); ?>
                         </div>
                     <?php } ?>
                 </div>

@@ -1,0 +1,146 @@
+/* Frontend Rendered Modular Block Styles (.mlb-*) */
+.mlb-container-narrow {
+    max-width: 860px;
+}
+
+.mlb-hero {
+    background-size: cover;
+    background-position: center;
+    background-color: #0f172a;
+    min-height: 280px;
+    display: flex;
+    align-items: center;
+}
+
+.mlb-hero-inner {
+    width: 100%;
+    z-index: 2;
+}
+
+.mlb-hero-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+.mlb-hero-dark .mlb-hero-overlay {
+    background: rgba(15, 23, 42, 0.62);
+}
+
+.mlb-hero-gradient .mlb-hero-overlay {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(43, 123, 245, 0.58));
+}
+
+.mlb-hero-light .mlb-hero-overlay {
+    background: rgba(255, 255, 255, 0.78);
+}
+
+.mlb-quote-accent {
+    border-left: 4px solid #2b7bf5;
+    padding: 1rem 1.25rem;
+    background: #f8fafc;
+    border-radius: 0 10px 10px 0;
+}
+
+.mlb-quote-card {
+    padding: 1.5rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.mlb-quote-minimal {
+    padding: 0.5rem 0;
+    font-style: italic;
+}
+
+.mlb-divider-gradient {
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #2b7bf5, transparent);
+}
+
+.mlb-ba-container {
+    position: relative;
+    user-select: none;
+    line-height: 0;
+}
+
+.mlb-ba-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    overflow: hidden;
+    z-index: 2;
+}
+
+.mlb-ba-overlay .mlb-ba-img {
+    width: auto;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+}
+
+.mlb-ba-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: #ffffff;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);
+    transform: translateX(-50%);
+    z-index: 3;
+    pointer-events: none;
+}
+
+.mlb-ba-handle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.mlb-ba-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    z-index: 4;
+}
+
+.mlb-ba-badge {
+    position: absolute;
+    top: 12px;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.mlb-ba-badge-before {
+    left: 12px;
+}
+
+.mlb-ba-badge-after {
+    right: 12px;
+}

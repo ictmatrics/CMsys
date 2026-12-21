@@ -52,8 +52,8 @@ class ICTM_Auth
             exit();
         }
 
-        // 3. Role-based restriction (if specific roles were requested)
-        if (!empty($allowedRoles) && !in_array($role, $allowedRoles, true)) {
+        // 3. Role-based restriction (admins always have full administrative access)
+        if ($role !== 'admin' && !empty($allowedRoles) && !in_array($role, $allowedRoles, true)) {
             flash('error_msg', 'Access denied: Requires administrator privileges.', 'alert alert-danger');
             redirect('admin/dashboard');
             exit();

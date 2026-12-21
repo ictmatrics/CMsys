@@ -11,6 +11,7 @@ class PostModel extends BaseModel
     private string $metaTable;
     private string $commentsTable;
     private string $taxonomiesTable;
+    private static bool $scheduledChecked = false;
 
     public function __construct()
     {
@@ -20,11 +21,51 @@ class PostModel extends BaseModel
         $this->commentsTable = db_prefix('comments');
         $this->taxonomiesTable = db_prefix('post_taxonomies');
         $this->migrateSchema();
+        $this->publishDueScheduled();
+    }
+
+    /**
+     * Automatically publish scheduled posts and pages once their publish_date is reached.
+     */
+    public function publishDueScheduled(bool $force = false): void
+    {
+        if (self::$scheduledChecked && !$force) {
+            return;
+        }
+        self::$scheduledChecked = true;
+
+        try {
+            $now = date('Y-m-d H:i:s');
+            $this->db->query(
+                "UPDATE `{$this->table}` SET `status` = 'published' WHERE `status` = 'scheduled' AND `publish_date` IS NOT NULL AND `publish_date` != '' AND `publish_date` <= ?",
+                [$now]
+            );
+        } catch (\Throwable $e) {
+            // Do not break requests if table is not initialized yet
+        }
     }
 
     private function migrateSchema(): void
     {
         try {
+            if (defined('DATABASE_TYPE') && DATABASE_TYPE === 'sqlite') {
+                $tables = $this->db->query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", [$this->table]);
+                if (!empty($tables)) {
+                    $columns = $this->db->query("PRAGMA table_info(`{$this->table}`)");
+                    $existing = array_column($columns, 'name');
+                    if (!in_array('views', $existing, true)) {
+                        $this->db->query("ALTER TABLE `{$this->table}` ADD COLUMN `views` INTEGER DEFAULT 0 NOT NULL");
+                    }
+                    if (!in_array('is_trending', $existing, true)) {
+                        $this->db->query("ALTER TABLE `{$this->table}` ADD COLUMN `is_trending` INTEGER DEFAULT 0 NOT NULL");
+                    }
+                    if (!in_array('related_posts', $existing, true)) {
+                        $this->db->query("ALTER TABLE `{$this->table}` ADD COLUMN `related_posts` TEXT NULL");
+                    }
+                }
+                return;
+            }
+
             $tables = $this->db->query("SHOW TABLES LIKE '{$this->table}'");
             if (!empty($tables)) {
                 $columns = $this->db->query("SHOW COLUMNS FROM `{$this->table}`");

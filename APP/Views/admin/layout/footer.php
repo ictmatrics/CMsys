@@ -3,6 +3,31 @@
 
         <!-- Core Javascript Files -->
         <script src="{{ pathto('js/jquery3.7.1.min.js') }}"></script>
+        <script>
+            (function() {
+                var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+                if (csrfToken && window.jQuery) {
+                    window.jQuery.ajaxSetup({
+                        headers: { 'X-CSRF-TOKEN': csrfToken }
+                    });
+                }
+                document.addEventListener('submit', function(e) {
+                    var form = e.target;
+                    if (!form || !form.tagName || form.tagName.toLowerCase() !== 'form') {
+                        return;
+                    }
+                    var method = (form.getAttribute('method') || 'GET').toUpperCase();
+                    if (method === 'POST' && csrfToken && !form.querySelector('input[name="_csrf_token"]')) {
+                        var input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = '_csrf_token';
+                        input.value = csrfToken;
+                        form.appendChild(input);
+                    }
+                }, true);
+            })();
+        </script>
         <script src="{{ pathto('js/bootstrap5.3.8.bundle.min.js') }}"></script>
         <script src="{{ pathto('js/script.js') }}?v={{ time() }}"></script>
 

@@ -69,8 +69,8 @@
                                 <?php foreach ($cpts as $slug => $cpt) { ?>
                                     <tr id="row{{ $slug }}">
                                         <td class="ps-4">
-                                            <strong>{{ htmlspecialchars($cpt['label'], ENT_QUOTES, 'UTF-8') }}</strong>
-                                            <small class="text-muted d-block">{{ htmlspecialchars($cpt['description'] ?? '', ENT_QUOTES, 'UTF-8') }}</small>
+                                            <strong>{{ esc((string)$cpt['label']) }}</strong>
+                                            <small class="text-muted d-block">{{ esc((string)($cpt['description'] ?? '')) }}</small>
                                         </td>
                                         <td><code class="font-monospace">{{ $slug }}</code></td>
                                         <td>{{ count($cpt['fields'] ?? []) }}</td>

@@ -14,8 +14,8 @@
                         <th width="5%">ID</th>
                         <th width="35%">Title</th>
                         <th width="15%">Status</th>
-                        <th width="15%">Page Builder</th>
-                        <th width="15%">Created At</th>
+                        <th width="15%">Layout Builder</th>
+                        <th width="15%">Publish Date</th>
                         <th width="15%" class="text-end">Actions</th>
                     </tr>
                 </thead>
@@ -24,22 +24,31 @@
                         <tr id="row{{ $page['id'] }}">
                             <td>{{ $page['id'] }}</td>
                             <td>
-                                <strong class="d-block">{{ htmlspecialchars($page['title'], ENT_QUOTES, 'UTF-8') }}</strong>
-                                <small class="text-muted font-monospace">/{{ $page['slug'] }}</small>
+                                <strong class="d-block">{{ esc((string)$page['title']) }}</strong>
+                                <small class="text-muted font-monospace">/{{ esc((string)$page['slug']) }}</small>
+                                <?php if (!empty($page['template'])) { ?>
+                                    <span class="badge bg-info-subtle text-info border ms-1">{{ esc((string)$page['template']) }}</span>
+                                <?php } ?>
                             </td>
                             <td>
                                 <select class="form-select form-select-sm status-toggle" data-id="{{ $page['id'] }}" data-action="post_status" style="width: 120px;">
-                                    <option value="draft" <?= $page['status'] === 'draft' ? 'selected' : '' ?>>Draft</option>
-                                    <option value="published" <?= $page['status'] === 'published' ? 'selected' : '' ?>>Published</option>
+                                    <option value="draft" {{ $page['status'] === 'draft' ? 'selected' : '' }}>Draft</option>
+                                    <option value="published" {{ $page['status'] === 'published' ? 'selected' : '' }}>Published</option>
+                                    <option value="scheduled" {{ $page['status'] === 'scheduled' ? 'selected' : '' }}>Scheduled</option>
                                 </select>
                             </td>
                             <td>
-                                <a href="{{ pathto('admin/page-editor/' . $page['id']) }}" class="btn btn-sm btn-outline-info font-weight-bold"><i class="fa-solid fa-shapes me-1"></i> Block Builder</a>
+                                <a href="{{ pathto('admin/page/edit/' . $page['id'] . '?mode=builder') }}" class="btn btn-sm btn-outline-info font-weight-bold"><i class="fa-solid fa-table-cells-large me-1"></i> Layout Builder</a>
                             </td>
                             <td>
-                                {{ $page['created_at'] }}
+                                <?php if ($page['status'] === 'scheduled' && !empty($page['publish_date'])) { ?>
+                                    <span class="badge bg-warning-subtle text-dark border"><i class="fa-regular fa-clock me-1"></i>{{ esc((string)$page['publish_date']) }}</span>
+                                <?php } else { ?>
+                                    {{ esc((string)($page['publish_date'] ?: $page['created_at'])) }}
+                                <?php } ?>
                             </td>
                             <td class="text-end">
+                                <a href="{{ pathto($page['slug'] === 'home' ? '' : (string)$page['slug']) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="View Page"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
                                 <a href="{{ pathto('admin/page/edit/' . $page['id']) }}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square"></i></a>
                                 <button class="btn btn-sm btn-outline-danger delete" data-id="{{ $page['id'] }}" data-action="delete" data-url="{{ pathto('admin/page/delete') }}"><i class="fa-solid fa-trash-can"></i></button>
                             </td>

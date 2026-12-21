@@ -27,6 +27,13 @@
         { value: '0.8s', label: '0.8s' }
     ];
 
+    const CONTAINER_MODES = [
+        { value: '', label: 'Width: Default' },
+        { value: 'container', label: 'Container' },
+        { value: 'container-narrow', label: 'Narrow Container' },
+        { value: 'container-fluid', label: 'Fluid Container' }
+    ];
+
     const PALETTE_GROUPS = [
         {
             label: 'Content & Editorial',
@@ -596,9 +603,41 @@
         }
     }
 
+    function renderSpacingPanel(b) {
+        const val = function (k) {
+            return (b[k] !== undefined && b[k] !== null && String(b[k]).trim() !== '') ? esc(String(b[k]).trim()) : '';
+        };
+        return '' +
+            '<div class="mlb-spacing-panel d-none mb-3">' +
+                '<div class="row g-2 align-items-end">' +
+                    '<div class="col-12 col-lg-6">' +
+                        '<div class="mlb-spacing-group-label"><i class="fa-solid fa-up-down-left-right me-1"></i> Margin (px, rem, %, auto)</div>' +
+                        '<div class="row g-2">' +
+                            '<div class="col-3"><label class="form-label mb-0">Top</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="margin_top" placeholder="auto" value="' + val('margin_top') + '"></div>' +
+                            '<div class="col-3"><label class="form-label mb-0">Bottom</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="margin_bottom" placeholder="auto" value="' + val('margin_bottom') + '"></div>' +
+                            '<div class="col-3"><label class="form-label mb-0">Left</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="margin_left" placeholder="auto" value="' + val('margin_left') + '"></div>' +
+                            '<div class="col-3"><label class="form-label mb-0">Right</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="margin_right" placeholder="auto" value="' + val('margin_right') + '"></div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="col-12 col-lg-6">' +
+                        '<div class="mlb-spacing-group-label"><i class="fa-regular fa-square me-1"></i> Padding (px, rem, %)</div>' +
+                        '<div class="row g-2">' +
+                            '<div class="col-3"><label class="form-label mb-0">Top</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="padding_top" placeholder="0" value="' + val('padding_top') + '"></div>' +
+                            '<div class="col-3"><label class="form-label mb-0">Bottom</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="padding_bottom" placeholder="0" value="' + val('padding_bottom') + '"></div>' +
+                            '<div class="col-3"><label class="form-label mb-0">Left</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="padding_left" placeholder="0" value="' + val('padding_left') + '"></div>' +
+                            '<div class="col-3"><label class="form-label mb-0">Right</label><input type="text" class="form-control form-control-sm mlb-spacing-input" data-field="padding_right" placeholder="0" value="' + val('padding_right') + '"></div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+    }
+
     function createBlockCard(blockData) {
         const b = normalizeLegacyBlock(blockData) || defaultBlockData('rich_text');
         const meta = ELEMENT_META[b.type] || { label: b.type, icon: 'fa-solid fa-cube' };
+        const hasSpacing = ['margin_top', 'margin_bottom', 'margin_left', 'margin_right', 'padding_top', 'padding_bottom', 'padding_left', 'padding_right'].some(function (k) {
+            return b[k] !== undefined && b[k] !== null && String(b[k]).trim() !== '';
+        });
 
         const html =
             '<div class="mlb-block-card" draggable="true" data-type="' + esc(b.type) + '">' +
@@ -608,6 +647,10 @@
                         '<span class="mlb-block-badge"><i class="' + esc(meta.icon) + '"></i> ' + esc(meta.label) + '</span>' +
                     '</div>' +
                     '<div class="mlb-block-controls">' +
+                        '<select class="form-select form-select-sm mlb-wow-select" data-field="container_mode" title="Container Width">' +
+                            selectOptions(CONTAINER_MODES, b.container_mode || '') +
+                        '</select>' +
+                        '<button type="button" class="btn btn-sm ' + (hasSpacing ? 'btn-outline-primary' : 'btn-light') + ' border mlb-toggle-spacing" title="Margin &amp; Padding"><i class="fa-solid fa-arrows-up-down-left-right"></i></button>' +
                         '<select class="form-select form-select-sm mlb-wow-select" data-field="wow_animation" title="WOW Scroll Animation">' +
                             selectOptions(WOW_ANIMATIONS, b.wow_animation || '') +
                         '</select>' +
@@ -622,6 +665,7 @@
                     '</div>' +
                 '</div>' +
                 '<div class="mlb-block-body">' +
+                    renderSpacingPanel(b) +
                     renderBlockFields(b) +
                 '</div>' +
             '</div>';
@@ -786,6 +830,28 @@
                 $card.toggleClass('collapsed');
                 const $icon = $(this).find('i');
                 $icon.toggleClass('fa-chevron-up fa-chevron-down');
+            });
+
+            $canvasList.on('click', '.mlb-toggle-spacing', function () {
+                const $card = $(this).closest('.mlb-block-card');
+                if ($card.hasClass('collapsed')) {
+                    $card.removeClass('collapsed');
+                    $card.find('.mlb-toggle-collapse i').removeClass('fa-chevron-down').addClass('fa-chevron-up');
+                }
+                $card.find('.mlb-spacing-panel').toggleClass('d-none');
+            });
+
+            $canvasList.on('input change', '.mlb-spacing-input', function () {
+                const $card = $(this).closest('.mlb-block-card');
+                let anyVal = false;
+                $card.find('.mlb-spacing-input').each(function () {
+                    if (String($(this).val() || '').trim() !== '') {
+                        anyVal = true;
+                    }
+                });
+                $card.find('.mlb-toggle-spacing')
+                    .toggleClass('btn-outline-primary', anyVal)
+                    .toggleClass('btn-light', !anyVal);
             });
 
             // Columns 2 vs 3 toggle

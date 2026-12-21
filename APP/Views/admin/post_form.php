@@ -14,6 +14,7 @@ if (function_exists('add_action')) {
 {{ $this->view('admin/layout/header', ['title' => $title]) }}
 
 <form id="postForm" class="wow animate__animated animate__fadeInUp">
+    {{ csrf_field() }}
     <input type="hidden" name="id" value="{{ $post ? $post->id : '' }}">
     <input type="hidden" name="editor_mode" id="editor_mode" value="{{ $editorMode }}">
     <input type="hidden" name="page_blocks" id="page_blocks_json" value="">
@@ -26,13 +27,13 @@ if (function_exists('add_action')) {
                 <div class="card-body card-custom-body">
                     <div class="mb-3">
                         <label for="title" class="form-label fw-semibold">Post Title <span class="text-danger">*</span></label>
-                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter a compelling article headline..." value="{{ $post ? htmlspecialchars($post->title, ENT_QUOTES, 'UTF-8') : '' }}" required>
+                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter a compelling article headline..." value="{{ $post ? esc_attr((string)$post->title) : '' }}" required>
                     </div>
 
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div class="mlb-slug-group">
                             <span class="mlb-slug-prefix">/</span>
-                            <input type="text" name="slug" id="slug" class="form-control mlb-slug-input" placeholder="auto-generated-url-slug" value="{{ $post ? htmlspecialchars($post->slug, ENT_QUOTES, 'UTF-8') : '' }}">
+                            <input type="text" name="slug" id="slug" class="form-control mlb-slug-input" placeholder="auto-generated-url-slug" value="{{ $post ? esc_attr((string)$post->slug) : '' }}">
                         </div>
 
                         <div class="mlb-mode-switcher" role="group" aria-label="Editor Mode">
@@ -93,16 +94,16 @@ if (function_exists('add_action')) {
                 <div class="card-body card-custom-body">
                     <div class="mb-3">
                         <label for="excerpt" class="form-label fw-semibold">Post Excerpt</label>
-                        <textarea name="excerpt" id="excerpt" class="form-control" rows="2" placeholder="Short summary displayed on the blog grid (optional)...">{{ $post ? htmlspecialchars($post->excerpt ?? '', ENT_QUOTES, 'UTF-8') : '' }}</textarea>
+                        <textarea name="excerpt" id="excerpt" class="form-control" rows="2" placeholder="Short summary displayed on the blog grid (optional)...">{{ $post ? esc((string)($post->excerpt ?? '')) : '' }}</textarea>
                     </div>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label for="seo_title" class="form-label fw-semibold">SEO Meta Title</label>
-                            <input type="text" name="seo_title" id="seo_title" class="form-control" placeholder="Defaults to post title" value="{{ isset($meta['seo_title']) ? htmlspecialchars($meta['seo_title'], ENT_QUOTES, 'UTF-8') : '' }}">
+                            <input type="text" name="seo_title" id="seo_title" class="form-control" placeholder="Defaults to post title" value="{{ isset($meta['seo_title']) ? esc_attr((string)$meta['seo_title']) : '' }}">
                         </div>
                         <div class="col-md-6">
                             <label for="seo_description" class="form-label fw-semibold">SEO Meta Description</label>
-                            <input type="text" name="seo_description" id="seo_description" class="form-control" placeholder="Search engine snippet (max 160-320 chars)" value="{{ isset($meta['seo_description']) ? htmlspecialchars($meta['seo_description'], ENT_QUOTES, 'UTF-8') : '' }}">
+                            <input type="text" name="seo_description" id="seo_description" class="form-control" placeholder="Search engine snippet (max 160-320 chars)" value="{{ isset($meta['seo_description']) ? esc_attr((string)$meta['seo_description']) : '' }}">
                         </div>
                     </div>
                 </div>
@@ -129,7 +130,8 @@ if (function_exists('add_action')) {
 
                     <div class="mb-4" id="scheduled_date_wrapper" style="{{ $post && $post->status === 'scheduled' ? '' : 'display:none;' }}">
                         <label for="publish_date" class="form-label">Publish Date &amp; Time</label>
-                        <input type="datetime-local" name="publish_date" id="publish_date" class="form-control" value="{{ $post && $post->publish_date ? date('Y-m-d\TH:i', strtotime($post->publish_date)) : '' }}">
+                        <input type="datetime-local" name="publish_date" id="publish_date" class="form-control" value="{{ $post && !empty($post->publish_date) ? date('Y-m-d\TH:i', strtotime((string)$post->publish_date)) : '' }}">
+                        <div class="form-text small">Automatically publishes when this date &amp; time is reached.</div>
                     </div>
 
                     <button type="submit" class="btn btn-primary w-100 py-2"><i class="fa-solid fa-save me-2"></i> Save Post</button>
@@ -149,7 +151,7 @@ if (function_exists('add_action')) {
                         <?php foreach ($categories as $cat) { ?>
                             <div class="form-check mb-2">
                                 <input class="form-check-input" type="checkbox" name="categories[]" value="{{ $cat['id'] }}" id="cat_{{ $cat['id'] }}" {{ in_array((int)$cat['id'], $post_categories, true) ? 'checked' : '' }}>
-                                <label class="form-check-input-label" for="cat_{{ $cat['id'] }}">{{ htmlspecialchars($cat['name'], ENT_QUOTES, 'UTF-8') }}</label>
+                                <label class="form-check-input-label" for="cat_{{ $cat['id'] }}">{{ esc((string)$cat['name']) }}</label>
                             </div>
                         <?php } ?>
                     <?php } ?>
@@ -172,7 +174,7 @@ if (function_exists('add_action')) {
                     <h6 class="mb-0"><i class="fa-solid fa-image me-2"></i> Featured Image</h6>
                 </div>
                 <div class="card-body card-custom-body">
-                    <input type="text" name="featured_image" id="featured_image" class="form-control mb-2" placeholder="Image URL path" value="{{ isset($meta['featured_image']) ? htmlspecialchars($meta['featured_image'], ENT_QUOTES, 'UTF-8') : '' }}">
+                    <input type="text" name="featured_image" id="featured_image" class="form-control mb-2" placeholder="Image URL path" value="{{ isset($meta['featured_image']) ? esc_attr((string)$meta['featured_image']) : '' }}">
                     <div class="text-center">
                         <?php if (isset($meta['featured_image']) && !empty($meta['featured_image'])) { ?>
                             <img id="featured_image_preview" src="{{ pathto($meta['featured_image']) }}" class="img-fluid rounded mb-2" style="max-height: 150px;">
@@ -185,12 +187,48 @@ if (function_exists('add_action')) {
                     </div>
                 </div>
             </div>
+
+            <!-- Module Shortcodes Palette -->
+            <?php if (!empty($shortcodes)) { ?>
+            <div class="card card-custom mt-4">
+                <div class="card-header card-custom-header">
+                    <h6 class="mb-0"><i class="fa-solid fa-plug me-2 text-primary"></i> Module Shortcodes</h6>
+                </div>
+                <div class="card-body card-custom-body">
+                    <p class="small text-muted mb-2">Click to insert a module feature directly into this post:</p>
+                    <div class="d-grid gap-2">
+                        <?php foreach ($shortcodes as $sc) { ?>
+                            <button type="button"
+                                class="btn btn-outline-secondary btn-sm text-start js-insert-shortcode"
+                                data-shortcode="{{ esc_attr((string)($sc['example'] ?? '[' . $sc['tag'] . ']')) }}"
+                                title="{{ esc_attr((string)($sc['description'] ?? '')) }}">
+                                <code class="d-block text-primary">{{ esc((string)($sc['example'] ?? '[' . $sc['tag'] . ']')) }}</code>
+                                <small class="text-muted d-block" style="font-size: 0.72rem;">{{ esc((string)($sc['description'] ?? '')) }}</small>
+                            </button>
+                        <?php } ?>
+                    </div>
+                </div>
+            </div>
+            <?php } ?>
         </div>
     </div>
 </form>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+    $(document).on('click', '.js-insert-shortcode', function () {
+        var code = $(this).data('shortcode');
+        if (!code) {
+            return;
+        }
+        if ($('#editor_mode').val() === 'summernote' && $.fn.summernote) {
+            $('#content').summernote('pasteHTML', '<p>' + code + '</p>');
+            flash('Inserted shortcode: ' + code, 'success');
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code);
+            flash('Copied shortcode to clipboard: ' + code, 'info');
+        }
+    });
     // 1. Initialize Modular Layout Builder
     let builderInstance = null;
     if (window.ModularLayoutBuilder) {
@@ -248,6 +286,12 @@ document.addEventListener("DOMContentLoaded", function() {
     // 6. AJAX Save — sync Summernote HTML & Modular Layout Builder blocks FIRST
     $('#postForm').on('submit', function(e) {
         e.preventDefault();
+
+        if ($('#status').val() === 'scheduled' && !$('#publish_date').val()) {
+            flash('Please select a publish date and time for a scheduled post.', 'warning');
+            $('#publish_date').focus();
+            return false;
+        }
 
         if ($.fn.summernote) {
             $('#content').val($('#content').summernote('code'));

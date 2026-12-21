@@ -10,7 +10,7 @@
                 <select id="select_menu" class="form-select form-select-sm" onchange="location = this.value;">
                     <option value="{{ pathto('admin/menus') }}">-- Select Menu --</option>
                     <?php foreach ($menus as $m) { ?>
-                        <option value="{{ pathto('admin/menus?menu=' . $m['id']) }}" <?= (int)$m['id'] === $active_menu_id ? 'selected' : '' ?>>{{ htmlspecialchars($m['name'], ENT_QUOTES, 'UTF-8') }}</option>
+                        <option value="{{ pathto('admin/menus?menu=' . $m['id']) }}" {{ (int)$m['id'] === $active_menu_id ? 'selected' : '' }}>{{ esc((string)$m['name']) }}</option>
                     <?php } ?>
                 </select>
             </div>
@@ -68,8 +68,8 @@
                             <?php } else { ?>
                                 <?php foreach ($pages as $p) { ?>
                                     <div class="form-check mb-2">
-                                        <input class="form-check-input select-page-item" type="checkbox" value="{{ $p['id'] }}" data-title="{{ htmlspecialchars($p['title'], ENT_QUOTES, 'UTF-8') }}" id="sel_page_{{ $p['id'] }}">
-                                        <label class="form-check-label small" for="sel_page_{{ $p['id'] }}">{{ htmlspecialchars($p['title'], ENT_QUOTES, 'UTF-8') }}</label>
+                                        <input class="form-check-input select-page-item" type="checkbox" value="{{ $p['id'] }}" data-title="{{ esc_attr((string)$p['title']) }}" id="sel_page_{{ $p['id'] }}">
+                                        <label class="form-check-label small" for="sel_page_{{ $p['id'] }}">{{ esc((string)$p['title']) }}</label>
                                     </div>
                                 <?php } ?>
                                 <button type="button" class="btn btn-sm btn-outline-success w-100 mt-2" id="btnAddPages">Add to Menu</button>
@@ -92,8 +92,8 @@
                             <?php } else { ?>
                                 <?php foreach ($categories as $c) { ?>
                                     <div class="form-check mb-2">
-                                        <input class="form-check-input select-cat-item" type="checkbox" value="{{ $c['id'] }}" data-title="{{ htmlspecialchars($c['name'], ENT_QUOTES, 'UTF-8') }}" id="sel_cat_{{ $c['id'] }}">
-                                        <label class="form-check-label small" for="sel_cat_{{ $c['id'] }}">{{ htmlspecialchars($c['name'], ENT_QUOTES, 'UTF-8') }}</label>
+                                        <input class="form-check-input select-cat-item" type="checkbox" value="{{ $c['id'] }}" data-title="{{ esc_attr((string)$c['name']) }}" id="sel_cat_{{ $c['id'] }}">
+                                        <label class="form-check-label small" for="sel_cat_{{ $c['id'] }}">{{ esc((string)$c['name']) }}</label>
                                     </div>
                                 <?php } ?>
                                 <button type="button" class="btn btn-sm btn-outline-warning w-100 mt-2" id="btnAddCats">Add to Menu</button>
@@ -158,14 +158,14 @@
                                 <?php foreach ($menu_items as $item) { ?>
                                     <div class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-3 mb-2 rounded border item-node" 
                                          draggable="true"
-                                         data-title="{{ htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') }}" 
+                                         data-title="{{ esc_attr((string)$item['title']) }}" 
                                          data-type="{{ $item['type'] }}" 
-                                         data-url="{{ htmlspecialchars($item['url'] ?? '', ENT_QUOTES, 'UTF-8') }}" 
+                                         data-url="{{ esc_attr((string)($item['url'] ?? '')) }}" 
                                          data-object-id="{{ $item['object_id'] ?? '' }}"
                                          style="cursor: grab;">
                                         <div>
                                             <i class="fa-solid fa-bars text-muted me-3 grip-handle"></i>
-                                            <strong class="item-title">{{ htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') }}</strong>
+                                            <strong class="item-title">{{ esc((string)$item['title']) }}</strong>
                                             <span class="badge bg-secondary ms-2 small">{{ ucwords($item['type']) }}</span>
                                         </div>
                                         <div>

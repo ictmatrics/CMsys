@@ -1,9 +1,53 @@
+<?php
+$adminBrandTitle = trim((string)($site_title ?? ''));
+$adminBrandLogo = trim((string)($site_logo ?? ''));
+$adminBrandFavicon = trim((string)($site_favicon ?? ''));
+if (($adminBrandTitle === '' || $adminBrandLogo === '' || $adminBrandFavicon === '') && class_exists(\App\Models\OptionModel::class)) {
+    try {
+        $adminBrandOpt = new \App\Models\OptionModel();
+        if ($adminBrandTitle === '') {
+            $adminBrandTitle = trim((string)$adminBrandOpt->getOption('site_title', 'CMsys'));
+        }
+        if ($adminBrandLogo === '') {
+            $adminBrandLogo = trim((string)$adminBrandOpt->getOption('site_logo', ''));
+        }
+        if ($adminBrandFavicon === '') {
+            $adminBrandFavicon = trim((string)$adminBrandOpt->getOption('site_favicon', ''));
+        }
+    } catch (\Throwable $e) {
+        // Fallback cleanly if options table is unavailable
+    }
+}
+if ($adminBrandTitle === '') {
+    $adminBrandTitle = 'CMsys';
+}
+if ($adminBrandLogo === '' && defined('ROOTPATH')) {
+    if (file_exists(ROOTPATH . 'public_html/images/logo-s.png')) {
+        $adminBrandLogo = 'images/logo-s.png';
+    } elseif (file_exists(ROOTPATH . 'public_html/images/logo.png')) {
+        $adminBrandLogo = 'images/logo.png';
+    }
+}
+if ($adminBrandFavicon === '' && defined('ROOTPATH') && file_exists(ROOTPATH . 'public_html/images/favicon.ico')) {
+    $adminBrandFavicon = 'images/favicon.ico';
+}
+$adminLogoUrl = $adminBrandLogo !== ''
+    ? (str_starts_with($adminBrandLogo, 'http://') || str_starts_with($adminBrandLogo, 'https://') ? $adminBrandLogo : pathto(ltrim($adminBrandLogo, '/')))
+    : '';
+$adminFaviconUrl = $adminBrandFavicon !== ''
+    ? (str_starts_with($adminBrandFavicon, 'http://') || str_starts_with($adminBrandFavicon, 'https://') ? $adminBrandFavicon : pathto(ltrim($adminBrandFavicon, '/')))
+    : '';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $title }} | CMsys Control Panel</title>
+    {{ csrf_meta() }}
+    <title>{{ esc($title) }} | {{ esc($adminBrandTitle) }} Control Panel</title>
+    <?php if ($adminFaviconUrl !== '') { ?>
+        <link rel="icon" href="{{ esc_url($adminFaviconUrl) }}" type="image/x-icon">
+    <?php } ?>
     <!-- Core CSS -->
     <link href="{{ pathto('css/bootstrap5.3.8.min.css') }}" rel="stylesheet">
     <link href="{{ pathto('css/style.css') }}" rel="stylesheet">
@@ -37,6 +81,32 @@
             padding: 20px;
             background: #1a1d24;
             border-bottom: 1px solid #2d323e;
+        }
+        #sidebar .sidebar-brand-link {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            color: #ffffff;
+        }
+        #sidebar .sidebar-brand-logo-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.96);
+            border-radius: 12px;
+            padding: 8px 14px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            max-width: 196px;
+        }
+        #sidebar .sidebar-brand-logo {
+            max-height: 40px;
+            max-width: 168px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
         }
         #sidebar ul.components {
             padding: 20px 0;
@@ -135,8 +205,16 @@
         <!-- Sidebar Navigation -->
         <nav id="sidebar">
             <div class="sidebar-header text-center">
-                <h3 class="logo-text font-weight-bold mb-0" style="background: linear-gradient(135deg, #2b7bf5, #7d2ae8); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">CMsys</h3>
-                <small class="text-muted">Control Panel</small>
+                <a href="{{ pathto('admin/dashboard') }}" class="sidebar-brand-link">
+                    <?php if ($adminLogoUrl !== '') { ?>
+                        <span class="sidebar-brand-logo-wrap">
+                            <img src="{{ esc_url($adminLogoUrl) }}" alt="{{ esc_attr($adminBrandTitle) }}" class="sidebar-brand-logo">
+                        </span>
+                    <?php } else { ?>
+                        <h3 class="logo-text font-weight-bold mb-0" style="background: linear-gradient(135deg, #2b7bf5, #7d2ae8); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ esc($adminBrandTitle) }}</h3>
+                    <?php } ?>
+                    <small class="text-white-50 fw-semibold">{{ esc($adminBrandTitle) }} Control Panel</small>
+                </a>
             </div>
             
             <?php

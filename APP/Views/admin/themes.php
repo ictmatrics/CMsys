@@ -77,7 +77,7 @@
                                 </td>
                                 <td>
                                     <div class="d-flex align-items-center gap-1">
-                                        <span class="fw-bold text-dark fs-6">{{ htmlspecialchars($theme['name'], ENT_QUOTES, 'UTF-8') }}</span>
+                                        <span class="fw-bold text-dark fs-6">{{ esc((string)$theme['name']) }}</span>
                                         <?php if (!empty($theme['is_system'])) { ?>
                                             <span class="badge bg-light text-secondary border fs-8 ms-1" title="Core system template restricted to /app/views/themes"><i class="fa-solid fa-shield-halved me-1 text-primary"></i>Core System</span>
                                         <?php } else { ?>
@@ -86,7 +86,7 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <span class="text-secondary small fw-medium">{{ htmlspecialchars($theme['author'], ENT_QUOTES, 'UTF-8') }}</span>
+                                    <span class="text-secondary small fw-medium">{{ esc((string)$theme['author']) }}</span>
                                 </td>
                                 <td>
                                     <span class="badge bg-light text-dark border px-2 py-1 fs-7 fw-semibold">v{{ $theme['version'] }}</span>
@@ -112,6 +112,7 @@
 
                                             <?php if (empty($theme['is_system']) && $theme['name'] !== 'classic' && $theme['name'] !== 'admin') { ?>
                                                 <form action="{{ pathto('admin/theme/delete') }}" method="POST" class="m-0" onsubmit="return confirm('Are you sure you want to delete this theme?');">
+                                                    {{ csrf_field() }}
                                                     <input type="hidden" name="name" value="{{ $theme['name'] }}">
                                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" title="Delete Theme"><i class="fa-solid fa-trash-can"></i></button>
                                                 </form>
@@ -183,7 +184,7 @@
         if (typeof flash === 'function') {
             flash('Activating theme: ' + name + '...', 'info');
         }
-        window.location.href = '{{ pathto("admin/theme/activate") }}/' + encodeURIComponent(name) + '/' + encodeURIComponent(scope);
+        window.location.href = '{{ pathto("admin/theme/activate") }}/' + encodeURIComponent(name) + '/' + encodeURIComponent(scope) + '?token=' + encodeURIComponent('{{ csrf_token() }}');
     }
 
     document.addEventListener("DOMContentLoaded", function() {

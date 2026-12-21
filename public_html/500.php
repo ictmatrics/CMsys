@@ -61,9 +61,6 @@ $userMessage = "We're sorry, but something went wrong on our end. Please try aga
     <div class="container">
         <h1><?php echo htmlspecialchars($errorTitle); ?></h1>
         <p><?php echo htmlspecialchars($userMessage); ?></p>
-        <?php if (isset($errorMessage)): ?>
-            <pre><?php echo htmlspecialchars($errorMessage); ?></pre>
-        <?php endif; ?>
     </div>
 </body>
 </html>

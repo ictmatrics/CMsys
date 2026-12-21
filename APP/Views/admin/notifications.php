@@ -11,19 +11,19 @@
                 <h5 class="mb-3 border-bottom pb-2 text-primary font-weight-bold"><i class="fa-solid fa-server me-2"></i> Mail server parameters</h5>
                 <div class="col-md-6 mb-3">
                     <label for="smtp_host" class="form-label font-weight-bold">SMTP Host</label>
-                    <input type="text" name="smtp_host" id="smtp_host" class="form-control" value="{{ htmlspecialchars($smtp_host ?? '', ENT_QUOTES, 'UTF-8') }}" placeholder="mail.yourdomain.com">
+                    <input type="text" name="smtp_host" id="smtp_host" class="form-control" value="{{ esc_attr((string)($smtp_host ?? '')) }}" placeholder="mail.yourdomain.com">
                 </div>
                 <div class="col-md-6 mb-3">
                     <label for="smtp_user" class="form-label font-weight-bold">SMTP Username</label>
-                    <input type="text" name="smtp_user" id="smtp_user" class="form-control" value="{{ htmlspecialchars($smtp_user ?? '', ENT_QUOTES, 'UTF-8') }}" placeholder="smtp@yourdomain.com">
+                    <input type="text" name="smtp_user" id="smtp_user" class="form-control" value="{{ esc_attr((string)($smtp_user ?? '')) }}" placeholder="smtp@yourdomain.com">
                 </div>
                 <div class="col-md-6 mb-3">
                     <label for="smtp_pass" class="form-label font-weight-bold">SMTP Password</label>
-                    <input type="password" name="smtp_pass" id="smtp_pass" class="form-control" value="{{ htmlspecialchars($smtp_pass ?? '', ENT_QUOTES, 'UTF-8') }}" placeholder="SMTP password">
+                    <input type="password" name="smtp_pass" id="smtp_pass" class="form-control" value="{{ esc_attr((string)($smtp_pass ?? '')) }}" placeholder="SMTP password">
                 </div>
                 <div class="col-md-3 mb-3">
                     <label for="smtp_port" class="form-label font-weight-bold">SMTP Port</label>
-                    <input type="number" name="smtp_port" id="smtp_port" class="form-control" value="{{ htmlspecialchars($smtp_port ?? '587', ENT_QUOTES, 'UTF-8') }}">
+                    <input type="number" name="smtp_port" id="smtp_port" class="form-control" value="{{ esc_attr((string)($smtp_port ?? '587')) }}">
                 </div>
                 <div class="col-md-3 mb-3">
                     <label for="smtp_encryption" class="form-label font-weight-bold">Encryption</label>

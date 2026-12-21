@@ -74,8 +74,8 @@
                                 <tr id="row{{ $user['id'] }}">
                                     <td>{{ $user['id'] }}</td>
                                     <td>
-                                        <strong class="d-block">{{ htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8') }}</strong>
-                                        <small class="text-muted">{{ htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') }}</small>
+                                        <strong class="d-block">{{ esc((string)$user['username']) }}</strong>
+                                        <small class="text-muted">{{ esc((string)$user['email']) }}</small>
                                     </td>
                                     <td>
                                         <span class="badge bg-<?= $user['role'] === 'admin' ? 'danger' : ($user['role'] === 'editor' ? 'warning' : 'secondary') ?>">
@@ -91,8 +91,8 @@
                                     <td class="text-end">
                                         <button class="btn btn-sm btn-edit btn-outline-primary" 
                                                 data-id="{{ $user['id'] }}" 
-                                                data-username="{{ htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8') }}" 
-                                                data-email="{{ htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') }}" 
+                                                data-username="{{ esc_attr((string)$user['username']) }}" 
+                                                data-email="{{ esc_attr((string)$user['email']) }}" 
                                                 data-role="{{ $user['role'] }}"
                                                 data-status="{{ $user['status'] }}"><i class="fa-solid fa-pen-to-square"></i></button>
                                         <?php if ((int)$user['id'] !== $_SESSION['ICTM_Auth']['user_id']) { ?>

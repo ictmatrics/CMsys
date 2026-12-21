@@ -96,8 +96,8 @@ class LayoutBlockRenderer
             'table' => $this->renderTable($block),
             'callout' => $this->renderCallout($block),
             'buttons', 'button' => $this->renderButtons($block),
-            'html' => '<div class="mlb-html-block">' . (string)($block['content'] ?? '') . '</div>',
-            'php' => $this->renderLegacyPhp($block),
+            'html' => '<div class="mlb-html-block">' . SecuritySanitizer::sanitizeHtml((string)($block['content'] ?? '')) . '</div>',
+            'php' => '',
             default => '',
         };
 
@@ -105,8 +105,47 @@ class LayoutBlockRenderer
             return '';
         }
 
-        $classes = ['mlb-block', 'mlb-block-' . preg_replace('/[^a-z0-9_-]/i', '', $type), 'mb-4'];
+        $spacingStyles = [];
+        $spacingMap = [
+            'margin_top' => ['margin-top', true],
+            'margin_bottom' => ['margin-bottom', true],
+            'margin_left' => ['margin-left', true],
+            'margin_right' => ['margin-right', true],
+            'padding_top' => ['padding-top', false],
+            'padding_bottom' => ['padding-bottom', false],
+            'padding_left' => ['padding-left', false],
+            'padding_right' => ['padding-right', false],
+        ];
+        $hasExplicitMarginBottom = false;
+        foreach ($spacingMap as $field => [$cssProp, $allowAuto]) {
+            $rawVal = isset($block[$field]) ? trim((string)$block[$field]) : '';
+            if ($rawVal === '') {
+                continue;
+            }
+            $cssVal = null;
+            if ($allowAuto && strcasecmp($rawVal, 'auto') === 0) {
+                $cssVal = 'auto';
+            } elseif (preg_match('/^-?\d+(?:\.\d+)?$/', $rawVal)) {
+                $cssVal = $rawVal . 'px';
+            } elseif (preg_match('/^-?\d+(?:\.\d+)?(px|rem|em|%|vh|vw)$/i', $rawVal)) {
+                $cssVal = strtolower($rawVal);
+            }
+            if ($cssVal !== null) {
+                $spacingStyles[] = $cssProp . ':' . $cssVal;
+                if ($field === 'margin_bottom') {
+                    $hasExplicitMarginBottom = true;
+                }
+            }
+        }
+
+        $classes = ['mlb-block', 'mlb-block-' . preg_replace('/[^a-z0-9_-]/i', '', $type)];
+        if (!$hasExplicitMarginBottom) {
+            $classes[] = 'mb-4';
+        }
         $attrs = '';
+        if (!empty($spacingStyles)) {
+            $attrs .= ' style="' . implode(';', $spacingStyles) . ';"';
+        }
 
         $anim = (string)($block['wow_animation'] ?? '');
         if ($anim !== '' && in_array($anim, self::ALLOWED_ANIMATIONS, true)) {
@@ -123,6 +162,15 @@ class LayoutBlockRenderer
             if ($duration !== '') {
                 $attrs .= ' data-wow-duration="' . $duration . '"';
             }
+        }
+
+        $containerMode = (string)($block['container_mode'] ?? '');
+        if ($containerMode === 'container') {
+            $inner = '<div class="container">' . $inner . '</div>';
+        } elseif ($containerMode === 'container-narrow') {
+            $inner = '<div class="container mlb-container-narrow">' . $inner . '</div>';
+        } elseif ($containerMode === 'container-fluid') {
+            $inner = '<div class="container-fluid">' . $inner . '</div>';
         }
 
         return '<section class="' . implode(' ', $classes) . '"' . $attrs . '>' . $inner . '</section>';
@@ -192,7 +240,7 @@ class LayoutBlockRenderer
 
     private function renderRichText(array $b): string
     {
-        $content = (string)($b['content'] ?? '');
+        $content = SecuritySanitizer::sanitizeHtml((string)($b['content'] ?? ''));
         if (trim($content) === '') {
             return '';
         }
@@ -518,7 +566,8 @@ class LayoutBlockRenderer
 
         $out = '<div class="mlb-columns row g-4 my-2">';
         foreach ($cols as $colHtml) {
-            $out .= '<div class="' . $colClass . '"><div class="p-3 bg-light rounded-3 h-100" style="line-height:1.75;">' . $colHtml . '</div></div>';
+            $safeCol = SecuritySanitizer::sanitizeHtml($colHtml);
+            $out .= '<div class="' . $colClass . '"><div class="p-3 bg-light rounded-3 h-100" style="line-height:1.75;">' . $safeCol . '</div></div>';
         }
         $out .= '</div>';
 
@@ -966,24 +1015,6 @@ class LayoutBlockRenderer
         $out .= '</div>';
 
         return $out;
-    }
-
-    private function renderLegacyPhp(array $b): string
-    {
-        $code = (string)($b['code'] ?? '');
-        if ($code === '') {
-            return '';
-        }
-
-        ob_start();
-        try {
-            eval('?>' . $code);
-        } catch (\Throwable $e) {
-            echo '<div class="alert alert-danger font-monospace">PHP Execution Error: ' . $this->e($e->getMessage()) . '</div>';
-        }
-        $output = ob_get_clean();
-
-        return '<div class="custom-php-execution-block">' . ($output ?: '') . '</div>';
     }
 
     private function toVideoEmbedUrl(string $url): ?string

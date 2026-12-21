@@ -36,8 +36,9 @@
                         </div>
                     <?php } else { ?>
                         <?php foreach ($media as $item) { ?>
+                            <?php $relativeUrl = '/' . ltrim(str_replace('\\', '/', (string)($item['path'] ?? '')), '/'); ?>
                             <div class="col" id="row{{ $item['id'] }}">
-                                <div class="card h-100 shadow-sm border media-item-card" data-id="{{ $item['id'] }}" data-path="{{ pathto($item['path']) }}" data-name="{{ htmlspecialchars($item['original_name'], ENT_QUOTES, 'UTF-8') }}">
+                                <div class="card h-100 shadow-sm border media-item-card" data-id="{{ $item['id'] }}" data-path="{{ esc_attr($relativeUrl) }}" data-name="{{ esc_attr((string)$item['original_name']) }}">
                                     <div class="position-relative">
                                         <?php if (str_starts_with($item['mime_type'], 'image/')) { ?>
                                             <img src="{{ pathto($item['path']) }}" class="card-img-top p-1" style="height: 120px; object-fit: cover; border-radius: 8px;">
@@ -49,8 +50,8 @@
                                         <button class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 delete" data-id="{{ $item['id'] }}" data-action="delete" data-url="{{ pathto('admin/media/delete') }}" style="padding: 2px 6px; font-size: 11px;"><i class="fa-solid fa-times"></i></button>
                                     </div>
                                     <div class="card-body p-2 bg-light text-center border-top">
-                                        <span class="text-truncate d-block small font-weight-bold" style="max-width: 100%;" title="{{ htmlspecialchars($item['original_name'], ENT_QUOTES, 'UTF-8') }}">{{ htmlspecialchars($item['original_name'], ENT_QUOTES, 'UTF-8') }}</span>
-                                        <button type="button" class="btn btn-xs btn-link p-0 text-muted btn-copy-url" data-url="{{ pathto($item['path']) }}" style="font-size:10px;"><i class="fa-solid fa-copy me-1"></i> Copy URL</button>
+                                        <span class="text-truncate d-block small font-weight-bold" style="max-width: 100%;" title="{{ esc_attr((string)$item['original_name']) }}">{{ esc((string)$item['original_name']) }}</span>
+                                        <button type="button" class="btn btn-xs btn-link p-0 text-muted btn-copy-url" data-url="{{ esc_attr($relativeUrl) }}" title="{{ esc_attr($relativeUrl) }}" style="font-size:10px;"><i class="fa-solid fa-copy me-1"></i> Copy URL</button>
                                     </div>
                                 </div>
                             </div>
@@ -139,19 +140,32 @@
             });
         }
 
-        // Copy URL handler (with HTTP/Non-secure context fallback)
+        // Copy relative URL handler (with HTTP/Non-secure context fallback)
         $(document).on('click', '.btn-copy-url', function() {
-            const url = $(this).attr('data-url');
-            if (!url) return;
+            const rawUrl = $(this).attr('data-url');
+            if (!rawUrl) return;
+
+            let relativeUrl = rawUrl.trim();
+            try {
+                if (/^https?:\/\//i.test(relativeUrl)) {
+                    const parsed = new URL(relativeUrl);
+                    relativeUrl = parsed.pathname + parsed.search + parsed.hash;
+                }
+            } catch (e) {
+                // Keep raw value if URL parsing fails
+            }
+            if (!relativeUrl.startsWith('/')) {
+                relativeUrl = '/' + relativeUrl.replace(/^\/+/, '');
+            }
 
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(url).then(() => {
-                    flash('URL copied to clipboard!', 'info');
+                navigator.clipboard.writeText(relativeUrl).then(() => {
+                    flash('Relative URL copied: ' + relativeUrl, 'info');
                 }).catch(() => {
-                    fallbackCopyText(url);
+                    fallbackCopyText(relativeUrl);
                 });
             } else {
-                fallbackCopyText(url);
+                fallbackCopyText(relativeUrl);
             }
         });
 
@@ -168,7 +182,7 @@
             try {
                 const successful = document.execCommand('copy');
                 if (successful) {
-                    flash('URL copied to clipboard!',  'info');
+                    flash('Relative URL copied: ' + text, 'info');
                 } else {
                     flash('Failed to copy URL', 'warning');
                 }

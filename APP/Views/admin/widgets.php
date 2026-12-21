@@ -93,7 +93,7 @@
                                     <?php if ($key === 'recent_posts' || $key === 'trending_posts') { ?>
                                         <div class="ms-auto d-flex align-items-center gap-2 limit-config-input" onclick="event.stopPropagation();">
                                             <span class="text-muted small fw-semibold">Display Limit:</span>
-                                            <input type="number" name="{{ $key }}_limit" class="form-control form-control-sm" min="1" max="20" value="<?= htmlspecialchars((string)($settings[$key . '_limit'] ?? 5), ENT_QUOTES, 'UTF-8') ?>" style="width: 75px; display: inline-block;">
+                                            <input type="number" name="{{ $key }}_limit" class="form-control form-control-sm" min="1" max="20" value="{{ esc_attr((string)($settings[$key . '_limit'] ?? 5)) }}" style="width: 75px; display: inline-block;">
                                         </div>
                                     <?php } ?>
                                 </div>

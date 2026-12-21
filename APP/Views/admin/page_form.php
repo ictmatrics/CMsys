@@ -14,6 +14,7 @@ if (function_exists('add_action')) {
 {{ $this->view('admin/layout/header', ['title' => $title]) }}
 
 <form id="pageForm" class="wow animate__animated animate__fadeInUp">
+    {{ csrf_field() }}
     <input type="hidden" name="id" value="{{ $page ? $page->id : '' }}">
     <input type="hidden" name="editor_mode" id="editor_mode" value="{{ $editorMode }}">
     <input type="hidden" name="page_blocks" id="page_blocks_json" value="">
@@ -26,13 +27,13 @@ if (function_exists('add_action')) {
                 <div class="card-body card-custom-body">
                     <div class="mb-3">
                         <label for="title" class="form-label fw-semibold">Page Title <span class="text-danger">*</span></label>
-                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter a compelling page title..." value="{{ $page ? htmlspecialchars($page->title, ENT_QUOTES, 'UTF-8') : '' }}" required>
+                        <input type="text" name="title" id="title" class="form-control form-control-lg" placeholder="Enter a compelling page title..." value="{{ $page ? esc_attr((string)$page->title) : '' }}" required>
                     </div>
 
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div class="mlb-slug-group">
                             <span class="mlb-slug-prefix">/</span>
-                            <input type="text" name="slug" id="slug" class="form-control mlb-slug-input" placeholder="auto-generated-url-slug" value="{{ $page ? htmlspecialchars($page->slug, ENT_QUOTES, 'UTF-8') : '' }}">
+                            <input type="text" name="slug" id="slug" class="form-control mlb-slug-input" placeholder="auto-generated-url-slug" value="{{ $page ? esc_attr((string)$page->slug) : '' }}">
                         </div>
 
                         <div class="mlb-mode-switcher" role="group" aria-label="Editor Mode">
@@ -94,16 +95,16 @@ if (function_exists('add_action')) {
                 <div class="card-body card-custom-body">
                     <div class="mb-3">
                         <label for="excerpt" class="form-label fw-semibold">Page Excerpt</label>
-                        <textarea name="excerpt" id="excerpt" class="form-control" rows="2" placeholder="Short summary of this page (optional)...">{{ $page ? htmlspecialchars($page->excerpt ?? '', ENT_QUOTES, 'UTF-8') : '' }}</textarea>
+                        <textarea name="excerpt" id="excerpt" class="form-control" rows="2" placeholder="Short summary of this page (optional)...">{{ $page ? esc((string)($page->excerpt ?? '')) : '' }}</textarea>
                     </div>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label for="seo_title" class="form-label fw-semibold">SEO Meta Title</label>
-                            <input type="text" name="seo_title" id="seo_title" class="form-control" placeholder="Defaults to page title" value="{{ isset($meta['seo_title']) ? htmlspecialchars($meta['seo_title'], ENT_QUOTES, 'UTF-8') : '' }}">
+                            <input type="text" name="seo_title" id="seo_title" class="form-control" placeholder="Defaults to page title" value="{{ isset($meta['seo_title']) ? esc_attr((string)$meta['seo_title']) : '' }}">
                         </div>
                         <div class="col-md-6">
                             <label for="seo_description" class="form-label fw-semibold">SEO Meta Description</label>
-                            <input type="text" name="seo_description" id="seo_description" class="form-control" placeholder="Search engine snippet (max 160-320 chars)" value="{{ isset($meta['seo_description']) ? htmlspecialchars($meta['seo_description'], ENT_QUOTES, 'UTF-8') : '' }}">
+                            <input type="text" name="seo_description" id="seo_description" class="form-control" placeholder="Search engine snippet (max 160-320 chars)" value="{{ isset($meta['seo_description']) ? esc_attr((string)$meta['seo_description']) : '' }}">
                         </div>
                     </div>
                 </div>
@@ -123,7 +124,14 @@ if (function_exists('add_action')) {
                         <select name="status" id="status" class="form-select">
                             <option value="draft" {{ $page && $page->status === 'draft' ? 'selected' : '' }}>Draft</option>
                             <option value="published" {{ $page && $page->status === 'published' ? 'selected' : '' }}>Published</option>
+                            <option value="scheduled" {{ $page && $page->status === 'scheduled' ? 'selected' : '' }}>Scheduled</option>
                         </select>
+                    </div>
+
+                    <div class="mb-3" id="scheduled_date_wrapper" style="{{ $page && $page->status === 'scheduled' ? '' : 'display:none;' }}">
+                        <label for="publish_date" class="form-label">Publish Date &amp; Time</label>
+                        <input type="datetime-local" name="publish_date" id="publish_date" class="form-control" value="{{ $page && !empty($page->publish_date) ? date('Y-m-d\TH:i', strtotime((string)$page->publish_date)) : '' }}">
+                        <div class="form-text small">Automatically publishes when this date &amp; time is reached.</div>
                     </div>
 
                     <div class="mb-3">
@@ -132,6 +140,21 @@ if (function_exists('add_action')) {
                             <option value="full_width"    {{ isset($meta['page_layout']) && $meta['page_layout'] === 'full_width'    ? 'selected' : '' }}>Full Width</option>
                             <option value="sidebar_left"  {{ isset($meta['page_layout']) && $meta['page_layout'] === 'sidebar_left'  ? 'selected' : '' }}>Left Sidebar</option>
                             <option value="sidebar_right" {{ isset($meta['page_layout']) && $meta['page_layout'] === 'sidebar_right' ? 'selected' : '' }}>Right Sidebar</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="template" class="form-label">Page Template</label>
+                        <select name="template" id="template" class="form-select">
+                            <?php
+                            $selectedTemplate = $page ? (string)($page->template ?? '') : '';
+                            $tplList = $templates ?? ['' => 'Default Theme Page'];
+                            foreach ($tplList as $tplSlug => $tplLabel) {
+                                ?>
+                                <option value="{{ esc_attr((string)$tplSlug) }}" {{ $selectedTemplate === (string)$tplSlug ? 'selected' : '' }}>
+                                    {{ esc((string)$tplLabel) }}
+                                </option>
+                            <?php } ?>
                         </select>
                     </div>
 
@@ -148,7 +171,7 @@ if (function_exists('add_action')) {
                     <h6 class="mb-0"><i class="fa-solid fa-image me-2"></i> Featured Image</h6>
                 </div>
                 <div class="card-body card-custom-body">
-                    <input type="text" name="featured_image" id="featured_image" class="form-control mb-2" placeholder="Image URL path" value="{{ isset($meta['featured_image']) ? htmlspecialchars($meta['featured_image'], ENT_QUOTES, 'UTF-8') : '' }}">
+                    <input type="text" name="featured_image" id="featured_image" class="form-control mb-2" placeholder="Image URL path" value="{{ isset($meta['featured_image']) ? esc_attr((string)$meta['featured_image']) : '' }}">
                     <div class="text-center">
                         <?php if (isset($meta['featured_image']) && !empty($meta['featured_image'])) { ?>
                             <img id="featured_image_preview" src="{{ pathto($meta['featured_image']) }}" class="img-fluid rounded mb-2" style="max-height:150px;">
@@ -161,12 +184,48 @@ if (function_exists('add_action')) {
                     </div>
                 </div>
             </div>
+
+            <!-- Module Shortcodes Palette -->
+            <?php if (!empty($shortcodes)) { ?>
+            <div class="card card-custom mt-4">
+                <div class="card-header card-custom-header">
+                    <h6 class="mb-0"><i class="fa-solid fa-plug me-2 text-primary"></i> Module Shortcodes</h6>
+                </div>
+                <div class="card-body card-custom-body">
+                    <p class="small text-muted mb-2">Click to insert a module feature directly into this page:</p>
+                    <div class="d-grid gap-2">
+                        <?php foreach ($shortcodes as $sc) { ?>
+                            <button type="button"
+                                class="btn btn-outline-secondary btn-sm text-start js-insert-shortcode"
+                                data-shortcode="{{ esc_attr((string)($sc['example'] ?? '[' . $sc['tag'] . ']')) }}"
+                                title="{{ esc_attr((string)($sc['description'] ?? '')) }}">
+                                <code class="d-block text-primary">{{ esc((string)($sc['example'] ?? '[' . $sc['tag'] . ']')) }}</code>
+                                <small class="text-muted d-block" style="font-size: 0.72rem;">{{ esc((string)($sc['description'] ?? '')) }}</small>
+                            </button>
+                        <?php } ?>
+                    </div>
+                </div>
+            </div>
+            <?php } ?>
         </div>
     </div>
 </form>
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+    $(document).on('click', '.js-insert-shortcode', function () {
+        var code = $(this).data('shortcode');
+        if (!code) {
+            return;
+        }
+        if ($('#editor_mode').val() === 'summernote' && $.fn.summernote) {
+            $('#content').summernote('pasteHTML', '<p>' + code + '</p>');
+            flash('Inserted shortcode: ' + code, 'success');
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code);
+            flash('Copied shortcode to clipboard: ' + code, 'info');
+        }
+    });
     // 1. Initialize Modular Layout Builder
     let builderInstance = null;
     if (window.ModularLayoutBuilder) {
@@ -193,7 +252,16 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 
-    // 3. Live preview on manual Featured Image URL input
+    // 3. Toggle Schedule date input
+    $('#status').on('change', function () {
+        if ($(this).val() === 'scheduled') {
+            $('#scheduled_date_wrapper').slideDown(220);
+        } else {
+            $('#scheduled_date_wrapper').slideUp(220);
+        }
+    });
+
+    // 4. Live preview on manual Featured Image URL input
     $('#featured_image').on('input', function () {
         const val = $(this).val();
         if (val) {
@@ -204,9 +272,15 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     });
 
-    // 4. AJAX Save — sync Summernote HTML & Modular Layout Builder blocks FIRST
+    // 5. AJAX Save — sync Summernote HTML & Modular Layout Builder blocks FIRST
     $('#pageForm').on('submit', function (e) {
         e.preventDefault();
+
+        if ($('#status').val() === 'scheduled' && !$('#publish_date').val()) {
+            flash('Please select a publish date and time for a scheduled page.', 'warning');
+            $('#publish_date').focus();
+            return false;
+        }
 
         if ($.fn.summernote) {
             $('#content').val($('#content').summernote('code'));

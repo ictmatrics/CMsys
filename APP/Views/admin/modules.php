@@ -47,13 +47,13 @@
                                     <tr>
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center gap-2">
-                                                <strong class="d-block text-dark">{{ htmlspecialchars($mod['name'], ENT_QUOTES, 'UTF-8') }}</strong>
-                                                <span class="badge bg-light text-secondary border fs-8" title="Located in /app/vendors/modules/{{ htmlspecialchars($mod['name'], ENT_QUOTES, 'UTF-8') }}"><i class="fa-solid fa-cube me-1 text-primary"></i>Vendor Module</span>
+                                                <strong class="d-block text-dark">{{ esc((string)$mod['name']) }}</strong>
+                                                <span class="badge bg-light text-secondary border fs-8" title="Located in /app/vendors/modules/{{ esc_attr((string)$mod['name']) }}"><i class="fa-solid fa-cube me-1 text-primary"></i>Vendor Module</span>
                                             </div>
-                                            <small class="text-muted">Version {{ $mod['version'] }} by {{ htmlspecialchars($mod['author'], ENT_QUOTES, 'UTF-8') }}</small>
+                                            <small class="text-muted">Version {{ $mod['version'] }} by {{ esc((string)$mod['author']) }}</small>
                                         </td>
                                         <td>
-                                            <p class="mb-0 small text-muted" style="max-width: 300px;">{{ htmlspecialchars($mod['description'], ENT_QUOTES, 'UTF-8') }}</p>
+                                            <p class="mb-0 small text-muted" style="max-width: 300px;">{{ esc((string)$mod['description']) }}</p>
                                         </td>
                                         <td>
                                             <?php if ($mod['is_active'] === 1) { ?>
@@ -66,11 +66,12 @@
                                             <div class="d-flex justify-content-end align-items-center">
                                                 <?php do_action('admin_module_actions', $mod); ?>
                                                 <?php if ($mod['is_active'] === 1) { ?>
-                                                    <a href="{{ pathto('admin/module/toggle/' . $mod['name']) }}" class="btn btn-sm btn-outline-secondary me-2">Deactivate</a>
+                                                    <a href="{{ pathto('admin/module/toggle/' . $mod['name'] . '?token=' . urlencode(csrf_token())) }}" class="btn btn-sm btn-outline-secondary me-2">Deactivate</a>
                                                 <?php } else { ?>
-                                                    <a href="{{ pathto('admin/module/toggle/' . $mod['name']) }}" class="btn btn-sm btn-success me-2">Activate</a>
+                                                    <a href="{{ pathto('admin/module/toggle/' . $mod['name'] . '?token=' . urlencode(csrf_token())) }}" class="btn btn-sm btn-success me-2">Activate</a>
                                                 <?php } ?>
                                                 <form action="{{ pathto('admin/module/delete') }}" method="POST" class="m-0" onsubmit="return confirm('Are you sure you want to uninstall and delete this module? This will clean up its database files.');">
+                                                    {{ csrf_field() }}
                                                     <input type="hidden" name="name" value="{{ $mod['name'] }}">
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Uninstall Module"><i class="fa-solid fa-trash-can"></i></button>
                                                 </form>

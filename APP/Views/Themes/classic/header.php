@@ -21,7 +21,8 @@ $theme_config      = $theme_config ?? [];
 
 $primary_color = !empty($theme_config['primary_color']) ? $theme_config['primary_color'] : '#2b7bf5';
 $secondary_color = !empty($theme_config['secondary_color']) ? $theme_config['secondary_color'] : '#1a202c';
-$theme_custom_css = !empty($theme_config['custom_css']) ? $theme_config['custom_css'] : '';
+$theme_custom_css = !empty($theme_config['custom_css']) ? \App\Libraries\SecuritySanitizer::sanitizeCss((string)$theme_config['custom_css']) : '';
+$custom_css = \App\Libraries\SecuritySanitizer::sanitizeCss((string)$custom_css);
 $is_sticky = !empty($theme_config['sticky_header']) ? 'sticky-top' : '';
 ?>
 <!DOCTYPE html>
@@ -62,8 +63,7 @@ $is_sticky = !empty($theme_config['sticky_header']) ? 'sticky-top' : '';
         /* Theme Customizer CSS */
         {{ $theme_custom_css }}
     </style>
-    
-    {{ $custom_js_header }}
+
     <?php do_action('wp_head'); ?>
 </head>
 <body>

@@ -51,7 +51,7 @@
                         echo $blockRenderer->renderBlocks($postBlocks);
                         ?>
                     <?php } else { ?>
-                        <?php echo $post->content; ?>
+                        <?php echo \App\Libraries\SecuritySanitizer::sanitizeHtml((string)$post->content); ?>
                     <?php } ?>
                 </div>
 
@@ -98,6 +98,7 @@
                 <!-- Add Comment Form -->
                 <h5 class="font-weight-bold mb-3">Leave a Reply</h5>
                 <form action="{{ pathto('comment/add') }}" method="POST">
+                    {{ csrf_field() }}
                     <input type="hidden" name="post_id" value="{{ $post->id }}">
                     <div class="row">
                         <div class="col-md-6 mb-3">

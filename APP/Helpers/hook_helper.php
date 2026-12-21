@@ -39,16 +39,24 @@ if (!function_exists('boot_active_modules')) {
             return;
         }
         $booted = true;
+        if (file_exists(APPPATH . 'Helpers/shortcode_helper.php')) {
+            require_once APPPATH . 'Helpers/shortcode_helper.php';
+        }
         try {
             $extensionModel = new \App\Models\ExtensionModel();
-            $activeModules = $extensionModel->find_all('modules', '', [['is_active', '=', 1]]);
+            $activeModules = $extensionModel->find_all(db_prefix('modules'), '', [['is_active', '=', 1]]);
             if ($activeModules) {
+                $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
+                $modulesSub = is_dir($vendorsDir . 'Modules') ? 'Modules/' : 'modules/';
                 foreach ($activeModules as $module) {
                     $moduleName = is_array($module) ? ($module['name'] ?? '') : ($module->name ?? '');
                     if (!empty($moduleName)) {
-                        $initFile = APPPATH . 'Modules/' . $moduleName . '/init.php';
-                        if (file_exists($initFile)) {
-                            require_once $initFile;
+                        $vendorInit = $vendorsDir . $modulesSub . $moduleName . '/init.php';
+                        $appInit = APPPATH . 'Modules/' . $moduleName . '/init.php';
+                        if (file_exists($vendorInit)) {
+                            require_once $vendorInit;
+                        } elseif (file_exists($appInit)) {
+                            require_once $appInit;
                         }
                     }
                 }

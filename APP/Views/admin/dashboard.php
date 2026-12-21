@@ -95,7 +95,7 @@
                                 <?php foreach ($recent_posts as $post) { ?>
                                     <tr>
                                         <td class="ps-4">
-                                            <strong>{{ htmlspecialchars($post['title'], ENT_QUOTES, 'UTF-8') }}</strong>
+                                            <strong>{{ esc((string)$post['title']) }}</strong>
                                         </td>
                                         <td>
                                             <span class="badge bg-secondary">{{ ucwords($post['type']) }}</span>

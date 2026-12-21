@@ -33,7 +33,7 @@
                                 <div class="block-editor-fields">
                                     <?php if ($b['type'] === 'heading') { ?>
                                         <div class="mb-2">
-                                            <input type="text" class="form-control form-control-sm block-data-title" placeholder="Heading Text" value="{{ htmlspecialchars($b['title'] ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                            <input type="text" class="form-control form-control-sm block-data-title" placeholder="Heading Text" value="{{ esc_attr((string)($b['title'] ?? '')) }}">
                                         </div>
                                         <div class="row">
                                             <div class="col-md-6">
@@ -46,30 +46,25 @@
                                         </div>
                                     <?php } elseif ($b['type'] === 'text') { ?>
                                         <div class="mb-2">
-                                            <textarea class="form-control form-control-sm block-data-content" rows="4" placeholder="Enter paragraph content..."><?= htmlspecialchars($b['content'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                                            <textarea class="form-control form-control-sm block-data-content" rows="4" placeholder="Enter paragraph content...">{{ esc((string)($b['content'] ?? '')) }}</textarea>
                                         </div>
                                     <?php } elseif ($b['type'] === 'image') { ?>
                                         <div class="mb-2">
-                                            <input type="text" class="form-control form-control-sm block-data-url mb-2 select-image-field" placeholder="Image URL / Path" value="{{ htmlspecialchars($b['url'] ?? '', ENT_QUOTES, 'UTF-8') }}">
-                                            <input type="text" class="form-control form-control-sm block-data-alt" placeholder="Alt text description" value="{{ htmlspecialchars($b['alt'] ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                            <input type="text" class="form-control form-control-sm block-data-url mb-2 select-image-field" placeholder="Image URL / Path" value="{{ esc_attr((string)($b['url'] ?? '')) }}">
+                                            <input type="text" class="form-control form-control-sm block-data-alt" placeholder="Alt text description" value="{{ esc_attr((string)($b['alt'] ?? '')) }}">
                                         </div>
                                     <?php } elseif ($b['type'] === 'columns') { ?>
                                         <div class="row">
                                             <div class="col-md-6 mb-2">
-                                                <input type="text" class="form-control form-control-sm block-data-col1 mb-2" placeholder="Left Column content" value="{{ htmlspecialchars($b['col1'] ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                                <input type="text" class="form-control form-control-sm block-data-col1 mb-2" placeholder="Left Column content" value="{{ esc_attr((string)($b['col1'] ?? '')) }}">
                                             </div>
                                             <div class="col-md-6 mb-2">
-                                                <input type="text" class="form-control form-control-sm block-data-col2 mb-2" placeholder="Right Column content" value="{{ htmlspecialchars($b['col2'] ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                                <input type="text" class="form-control form-control-sm block-data-col2 mb-2" placeholder="Right Column content" value="{{ esc_attr((string)($b['col2'] ?? '')) }}">
                                             </div>
-                                        </div>
-                                    <?php } elseif ($b['type'] === 'php') { ?>
-                                        <div class="mb-2">
-                                            <textarea class="form-control form-control-sm block-data-code font-monospace" rows="6" placeholder="<?php echo 'echo \'Hello World\';'; ?>"><?= htmlspecialchars($b['code'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
-                                            <div class="form-text small"><i class="fa-solid fa-circle-exclamation me-1 text-warning"></i> Executes as dynamic PHP code. Always validate outputs.</div>
                                         </div>
                                     <?php } elseif ($b['type'] === 'alert') { ?>
                                         <div class="mb-2">
-                                            <input type="text" class="form-control form-control-sm block-data-content" placeholder="Alert Message" value="{{ htmlspecialchars($b['content'] ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                            <input type="text" class="form-control form-control-sm block-data-content" placeholder="Alert Message" value="{{ esc_attr((string)($b['content'] ?? '')) }}">
                                         </div>
                                         <div class="row">
                                             <div class="col-md-6">
@@ -84,10 +79,10 @@
                                     <?php } elseif ($b['type'] === 'button') { ?>
                                         <div class="row mb-2">
                                             <div class="col-md-6">
-                                                <input type="text" class="form-control form-control-sm block-data-title" placeholder="Button Label" value="{{ htmlspecialchars($b['title'] ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                                <input type="text" class="form-control form-control-sm block-data-title" placeholder="Button Label" value="{{ esc_attr((string)($b['title'] ?? '')) }}">
                                             </div>
                                             <div class="col-md-6">
-                                                <input type="text" class="form-control form-control-sm block-data-url" placeholder="Button URL (e.g. https://...)" value="{{ htmlspecialchars($b['url'] ?? '', ENT_QUOTES, 'UTF-8') }}">
+                                                <input type="text" class="form-control form-control-sm block-data-url" placeholder="Button URL (e.g. https://...)" value="{{ esc_attr((string)($b['url'] ?? '')) }}">
                                             </div>
                                         </div>
                                         <div class="row">
@@ -114,7 +109,7 @@
                                         </div>
                                     <?php } elseif ($b['type'] === 'html') { ?>
                                         <div class="mb-2">
-                                            <textarea class="form-control form-control-sm block-data-content font-monospace" rows="5" placeholder="&lt;div class=&quot;my-class&quot;&gt;Raw HTML&lt;/div&gt;"><?= htmlspecialchars($b['content'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                                            <textarea class="form-control form-control-sm block-data-content font-monospace" rows="5" placeholder="&lt;div class=&quot;my-class&quot;&gt;Raw HTML&lt;/div&gt;">{{ esc((string)($b['content'] ?? '')) }}</textarea>
                                         </div>
                                     <?php } ?>
                                 </div>
@@ -169,11 +164,6 @@
                     <div class="col-4">
                         <button type="button" class="btn btn-outline-info w-100 p-3 h-100 select-block-btn" data-type="columns">
                             <i class="fa-solid fa-columns fa-lg mb-2 d-block"></i> Columns
-                        </button>
-                    </div>
-                    <div class="col-4">
-                        <button type="button" class="btn btn-outline-danger w-100 p-3 h-100 select-block-btn" data-type="php">
-                            <i class="fa-solid fa-code fa-lg mb-2 d-block"></i> PHP Code
                         </button>
                     </div>
                     <div class="col-4">
@@ -303,13 +293,6 @@
                         </div>
                     </div>
                 `;
-            } else if (type === 'php') {
-                fieldsHtml = `
-                    <div class="mb-2">
-                        <textarea class="form-control form-control-sm block-data-code font-monospace" rows="6" placeholder="<?php echo 'echo \'Hello World\';'; ?>" required></textarea>
-                        <div class="form-text small"><i class="fa-solid fa-circle-exclamation me-1 text-warning"></i> Executes as dynamic PHP code. Always validate outputs.</div>
-                    </div>
-                `;
             } else if (type === 'alert') {
                 fieldsHtml = `
                     <div class="mb-2">
@@ -422,8 +405,6 @@
                 } else if (type === 'columns') {
                     data.col1 = $node.find('.block-data-col1').val();
                     data.col2 = $node.find('.block-data-col2').val();
-                } else if (type === 'php') {
-                    data.code = $node.find('.block-data-code').val();
                 } else if (type === 'alert') {
                     data.content = $node.find('.block-data-content').val();
                     data.alert_type = $node.find('.block-data-alert_type').val();

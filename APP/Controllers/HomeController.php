@@ -30,22 +30,30 @@ class HomeController extends Controller
         $this->menuModel = new MenuModel();
         
         $this->checkMaintenance();
+        if (file_exists(APPPATH . 'Helpers/shortcode_helper.php')) {
+            require_once APPPATH . 'Helpers/shortcode_helper.php';
+        }
         boot_active_modules();
         (new ExtensionModel())->bootActiveModules();
     }
 
     public function view(string $view, array $data = []): string
     {
-        $vendorsDir = is_dir(APPPATH . 'vendors') ? APPPATH . 'vendors/' : APPPATH . 'Vendors/';
+        $vendorsDir = is_dir(APPPATH . 'Vendors') ? APPPATH . 'Vendors/' : APPPATH . 'vendors/';
 
         if (str_starts_with($view, 'Themes/')) {
             $parts = explode('/', substr($view, 7), 2);
             $themeName = $parts[0] ?? '';
             $subView = $parts[1] ?? '';
-            $vendorThemeFile = $vendorsDir . 'themes/' . $themeName . '/' . $subView . '.php';
+            $candidates = [
+                $vendorsDir . 'Themes/' . $themeName . '/' . $subView . '.php',
+                $vendorsDir . 'themes/' . $themeName . '/' . $subView . '.php',
+            ];
 
-            if (file_exists($vendorThemeFile)) {
-                return $this->renderDirectViewFile($vendorThemeFile, $data);
+            foreach ($candidates as $vendorThemeFile) {
+                if (file_exists($vendorThemeFile)) {
+                    return $this->renderDirectViewFile($vendorThemeFile, $data);
+                }
             }
         }
 
@@ -54,12 +62,7 @@ class HomeController extends Controller
 
     private function renderDirectViewFile(string $viewFile, array $data = []): string
     {
-        $content = file_get_contents($viewFile);
-        $content = preg_replace('/\{\{([^}]+)\}\}/', '<?php echo $1; ?>', $content);
-        ob_start();
-        extract($data);
-        eval('?>' . $content);
-        return ob_get_clean() ?: '';
+        return \App\Libraries\VendorViewRenderer::render($this, $viewFile, $data);
     }
 
     private function getLayoutData(): array
@@ -90,10 +93,11 @@ class HomeController extends Controller
         $themeConfig = json_decode($themeConfigJson, true) ?: [];
 
 
-        return [
+        $layoutData = [
             'theme_name' => $theme,
             'theme_config' => $themeConfig,
             'site_title' => $this->optionModel->getOption('site_title', 'CMsys Website'),
+            'site_tagline' => $this->optionModel->getOption('site_tagline', ''),
             'site_description' => $this->optionModel->getOption('site_description'),
             'site_logo' => $this->optionModel->getOption('site_logo'),
             'site_favicon' => $this->optionModel->getOption('site_favicon'),
@@ -111,6 +115,12 @@ class HomeController extends Controller
             'widget_trending_posts' => $trendingPosts,
             'widget_pages' => $pages
         ];
+
+        if (function_exists('apply_filters')) {
+            $layoutData = apply_filters('ictech_layout_data', $layoutData);
+        }
+
+        return $layoutData;
     }
 
     public function index()
@@ -140,16 +150,8 @@ class HomeController extends Controller
             if ($pageId > 0) {
                 $page = $this->postModel->getPostById($pageId);
                 if ($page && $page->status === 'published') {
-                    $blocksJson = $this->postModel->getSingleMeta((int)$page->id, 'page_blocks', '');
-                    $blocks = !empty($blocksJson) ? json_decode($blocksJson, true) : [];
-
-                    $data = array_merge($data, [
-                        'page' => $page,
-                        'blocks' => $blocks ?: [],
-                        'title' => $page->title
-                    ]);
-
-                    echo $this->view('Themes/' . $data['theme_name'] . '/page', $data);
+                    $resolved = \App\Libraries\CmsPageRenderer::prepare($page, $data, $this->postModel);
+                    echo $this->view($resolved['view'], $resolved['data']);
                     return;
                 }
             }
@@ -170,7 +172,12 @@ class HomeController extends Controller
     private function checkMaintenance(): void
     {
         try {
-            $rows = db()->query("SHOW TABLES LIKE 'site_options'");
+            $optionsTable = db_prefix('site_options');
+            if (defined('DATABASE_TYPE') && DATABASE_TYPE === 'sqlite') {
+                $rows = db()->query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", [$optionsTable]);
+            } else {
+                $rows = db()->query("SHOW TABLES LIKE ?", [$optionsTable]);
+            }
             if (empty($rows)) {
                 return;
             }
